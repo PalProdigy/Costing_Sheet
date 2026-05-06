@@ -324,14 +324,14 @@ export default function CostingSheet() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
-      <div className="max-w-7xl mx-auto px-4 py-6 space-y-5">
+      <div className="max-w-7xl mx-auto px-4 py-3 space-y-2">
 
         {/* ── Page Header ── */}
         <div className="flex items-end justify-between">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-1">Finance Tool</p>
+       
+  
             <h1 className="text-3xl font-black text-slate-800 tracking-tight">Costing Sheet</h1>
-          </div>
+          
           <span className="text-[10px] text-slate-400 font-medium">
             {rows.length} {rows.length === 1 ? "entry" : "entries"}
           </span>
@@ -340,8 +340,8 @@ export default function CostingSheet() {
         {/* ── Parameters + Targets ── */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
-            <div className="flex items-center gap-2 mb-4">
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-4 py-2">
+            <div className="flex items-center gap-2 mb-0">
               <span className="w-1 h-4 rounded-full bg-blue-500" />
               <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Parameters</h2>
             </div>
@@ -352,47 +352,35 @@ export default function CostingSheet() {
                 { label: "USD → TK",      val: params.usdToTk,        set: (v: number) => updateParam("usdToTk", v) },
               ].map(({ label, val, set }) => (
                 <div key={label}>
-                  <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1.5">{label}</label>
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">{label}</label>
                   <input type="number" step="0.01" className={paramInput} value={val} onChange={(e) => set(Number(e.target.value))} />
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
-            <div className="flex items-center gap-2 mb-4">
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-4 py-2">
+            <div className="flex items-center gap-2 mb-2">
               <span className="w-1 h-4 rounded-full bg-emerald-500" />
               <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Targets &amp; Variance</h2>
             </div>
-            <div className="grid grid-cols-2 gap-4 mb-3">
+            <div className="grid grid-cols-2 gap-4 mb-0">
               {[
                 { label: "Top Line (TK)",    val: params.targetTopLine,    set: (v: number) => updateParam("targetTopLine", v) },
                 { label: "Bottom Line (TK)", val: params.targetBottomLine, set: (v: number) => updateParam("targetBottomLine", v) },
               ].map(({ label, val, set }) => (
                 <div key={label}>
-                  <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1.5">{label}</label>
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">{label}</label>
                   <input type="number" className={paramInput} value={val} onChange={(e) => set(Number(e.target.value))} />
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { label: "Top Line Variance",    val: topLineVariance },
-                { label: "Bottom Line Variance", val: bottomLineVariance },
-              ].map(({ label, val }) => (
-                <div key={label} className={`rounded-lg px-3 py-2 border ${val >= 0 ? "bg-emerald-50 border-emerald-200" : "bg-red-50 border-red-200"}`}>
-                  <div className="text-[9px] font-bold uppercase tracking-widest opacity-50 mb-0.5">{label}</div>
-                  <div className={`text-xs font-bold tabular-nums text-right ${val >= 0 ? "text-emerald-700" : "text-red-600"}`}>
-                    {val >= 0 ? "+" : ""}{fmt(val)}
-                  </div>
-                </div>
-              ))}
-            </div>
+            
           </div>
         </div>
 
         {/* ── Summary Bar ── */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {/* <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
             { label: "Total Sale Value", value: fmt(totals.saleValue),   color: "border-teal-200 bg-teal-50 text-teal-700" },
             { label: "Net Sale Value",   value: fmt(totals.netSaleValue), color: "border-sky-200 bg-sky-50 text-sky-700" },
@@ -410,7 +398,7 @@ export default function CostingSheet() {
               <div className="text-sm font-black tabular-nums">{value}</div>
             </div>
           ))}
-        </div>
+        </div> */}
 
         {/* ── Row Cards ── */}
         <div className="space-y-4">
