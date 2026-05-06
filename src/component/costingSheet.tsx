@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import React, { useState } from "react";
 
 interface Params {
   taxRate: number;
@@ -114,6 +114,71 @@ export default function CostingSheet() {
   const [rows, setRows] = useState<Row[]>([emptyRow(1)]);
   const [nextId, setNextId] = useState(2);
 
+  const [isSaving, setIsSaving] = useState(false);
+
+  function buildSavePayload() {
+    const p = params;
+    const rowsData = rows.map((row) => {
+      const derived = derive(row, p);
+      return {
+        // Input fields
+        poRefNo: row.poRefNo,
+        poPlaceDate: row.poPlaceDate,
+        oemRefNo: row.oemRefNo,
+        disti: row.disti,
+        principle: row.principle,
+        acManager: row.acManager,
+        type: row.type,
+        product: row.product,
+        invoiceNo: row.invoiceNo,
+        clientName: row.clientName,
+        saleValue: row.saleValue,
+        bom: row.bom,
+        buyValueUSD: row.buyValueUSD,
+        promoCommitment: row.promoCommitment,
+        promoDisti: row.promoDisti,
+        amcService: row.amcService,
+        installation: row.installation,
+        // Derived / calculated fields
+        buyValueTaka: derived.buyValueTaka,
+        vatAmount: derived.vatAmount,
+        aitAmount: derived.aitAmount,
+        saleWithoutVatAit: derived.saleWithoutVatAit,
+        aitForPurchases: derived.aitForPurchases,
+        netSaleValue: derived.netSaleValue,
+        netCost: derived.netCost,
+        netMargin: derived.netMargin,
+        netMarginPct: derived.netMarginPct,
+      };
+    });
+
+    return {
+      savedAt: new Date().toISOString(),
+      parameters: p,
+      rows: rowsData,
+    };
+  }
+
+  async function handleSave() {
+    setIsSaving(true);
+    try {
+      const payload = buildSavePayload();
+
+      // ── Replace with your real API call ──────────────────────
+      // const res = await fetch("/api/costing-sheet", {
+      //   method: "POST",
+      //   headers: { "Content-Type": "application/json" },
+      //   body: JSON.stringify(payload),
+      // });
+      // const result = await res.json();
+      // ─────────────────────────────────────────────────────────
+
+      console.log("Payload ready for DB:", payload);
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   function updateParam<K extends keyof Params>(key: K, value: Params[K]) {
     setParams((p) => ({ ...p, [key]: value }));
   }
@@ -181,10 +246,10 @@ export default function CostingSheet() {
     <div className="min-h-screen bg-white text-slate-800 pt-1">
       {/* ── Page title ── */}
       <div>
-        
         <div className="mb-1">
-          <h1 className=" text-2xl font-bold text-slate-500 uppercase tracking-widest">Costing Sheet</h1>
-          
+          <h1 className=" text-2xl font-bold text-slate-500 uppercase tracking-widest">
+            Costing Sheet
+          </h1>
         </div>
       </div>
 
@@ -564,18 +629,28 @@ export default function CostingSheet() {
         </div>
       </div>
 
-      {/* Add Row */}
-      <div className="mt-4">
+      <div className="mt-4 flex items-center gap-3">
+        {/* Add Row */}
+        <div>
+          <button
+            onClick={addRow}
+            className="bg-slate-800 hover:bg-slate-700 text-white text-sm px-5 py-2 rounded-lg font-medium transition-colors shadow-sm flex items-center gap-2"
+          >
+            <span className="text-base leading-none">+</span>
+            Add Row
+          </button>
+        </div>
+
+        {/* Save Button */}
         <button
-          onClick={addRow}
-          className="bg-slate-800 hover:bg-slate-700 text-white text-sm px-5 py-2 rounded-lg font-medium transition-colors shadow-sm flex items-center gap-2"
+          onClick={handleSave}
+          disabled={isSaving}
+          className="bg-teal-700 hover:bg-teal-600 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm px-5 py-2 rounded-lg font-medium transition-colors shadow-sm flex items-center gap-2"
         >
-          <span className="text-base leading-none">+</span>
-          Add Row
+          <span className="text-base leading-none">💾</span>
+          {isSaving ? "Saving..." : "Save"}
         </button>
       </div>
-
-      
     </div>
   );
 }
