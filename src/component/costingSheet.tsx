@@ -6,6 +6,7 @@ import React, { useState } from "react";
 
 interface Params {
   taxRate: number;
+  aitRate:number;
   vatRate: number;
   usdToTk: number;
   targetTopLine: number;
@@ -36,6 +37,7 @@ interface Row {
 interface Derived {
   buyValueTaka: number;
   vatAmount: number;
+  taxAmount: number;
   aitAmount: number;
   saleWithoutVatAit: number;
   aitForPurchases: number;
@@ -48,17 +50,18 @@ interface Derived {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function derive(row: Row, p: Params): Derived {
-  const buyValueTaka = row.buyValueUSD * p.usdToTk;
-  const vatAmount = row.saleValue * p.vatRate;
-  const aitAmount = row.saleValue * p.taxRate;
+  const buyValueTaka      = row.buyValueUSD * p.usdToTk;
+  const vatAmount         = row.saleValue   * p.vatRate;   // VAT  → use vatRate
+  const taxAmount         = row.saleValue   * p.taxRate;   // AIT on sale  → use aitRate
+  const aitAmount         = row.saleValue   * p.aitRate;   // AIT on sale  → use aitRate
   const saleWithoutVatAit = row.saleValue - vatAmount - aitAmount;
-  const aitForPurchases = buyValueTaka * p.taxRate;
-  const netSaleValue = saleWithoutVatAit - aitForPurchases;
+  const aitForPurchases   = buyValueTaka   * p.aitRate;    // AIT on purchase → use aitRate
+  const netSaleValue      = saleWithoutVatAit - aitForPurchases;
   const netCost =
     buyValueTaka + row.promoCommitment + row.promoDisti + row.amcService + row.installation;
-  const netMargin = netSaleValue - netCost;
+  const netMargin    = netSaleValue - netCost;
   const netMarginPct = netSaleValue !== 0 ? (netMargin / netSaleValue) * 100 : 0;
-  return { buyValueTaka, vatAmount, aitAmount, saleWithoutVatAit, aitForPurchases, netSaleValue, netCost, netMargin, netMarginPct };
+  return { buyValueTaka, vatAmount, aitAmount, taxAmount, saleWithoutVatAit, aitForPurchases, netSaleValue, netCost, netMargin, netMarginPct };
 }
 
 function fmt(n: number, decimals = 2) {
@@ -73,7 +76,7 @@ const emptyRow = (id: number): Row => ({
 });
 
 const DEFAULT_PARAMS: Params = {
-  taxRate: 0.05, vatRate: 0.1, usdToTk: 135, targetTopLine: 0, targetBottomLine: 0,
+  taxRate: 0.05, aitRate:0.03, vatRate: 0.1, usdToTk: 135, targetTopLine: 0, targetBottomLine: 0,
 };
 
 // ── Field Components ──────────────────────────────────────────────────────────
@@ -238,11 +241,11 @@ function RowCard({
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
             <CalcChip label="Buy Value (TK)"     value={fmt(d.buyValueTaka)}     variant="sky" />
             <CalcChip label="VAT (TK)"           value={fmt(d.vatAmount)}         variant="sky" />
+            <CalcChip label="TAX (TK)"           value={fmt(d.taxAmount)}         variant="sky" />
             <CalcChip label="AIT (TK)"           value={fmt(d.aitAmount)}         variant="sky" />
             <CalcChip label="Sale w/o VAT & AIT" value={fmt(d.saleWithoutVatAit)} variant="sky" />
             <CalcChip label="AIT for Purchases"  value={fmt(d.aitForPurchases)}   variant="sky" />
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-2.5">
+         
             <CalcChip label="Net Sale Value" value={fmt(d.netSaleValue)} variant="sky" />
             <CalcChip label="Net Cost"       value={fmt(d.netCost)}      variant="orange" />
             <CalcChip label="Net Margin (TK)" value={fmt(d.netMargin)}   variant={d.netMargin    < 0 ? "red" : "emerald"} />
@@ -342,9 +345,10 @@ export default function CostingSheet() {
               <span className="w-1 h-4 rounded-full bg-blue-500" />
               <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Parameters</h2>
             </div>
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-4 gap-4">
               {[
-                { label: "Tax / AIT (%)", val: params.taxRate * 100,  set: (v: number) => updateParam("taxRate", v / 100) },
+                { label: "Tax  (%)", val: params.taxRate * 100,  set: (v: number) => updateParam("taxRate", v / 100) },
+                { label: "AIT  (%)", val: params.aitRate * 100,  set: (v: number) => updateParam("aitRate", v / 100) },
                 { label: "VAT (%)",       val: params.vatRate * 100,  set: (v: number) => updateParam("vatRate", v / 100) },
                 { label: "USD → TK",      val: params.usdToTk,        set: (v: number) => updateParam("usdToTk", v) },
               ].map(({ label, val, set }) => (
@@ -419,7 +423,7 @@ export default function CostingSheet() {
             className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-sm px-5 py-2.5 rounded-xl font-semibold transition-all shadow-sm"
           >
             <span className="text-base leading-none font-bold">+</span>
-            Add Row
+            New Row
           </button>
           <button
             onClick={handleSave}
