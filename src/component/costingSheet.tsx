@@ -1,7 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import React, { useState } from "react";
+
+// ── Types ─────────────────────────────────────────────────────────────────────
 
 interface Params {
   taxRate: number;
@@ -44,6 +45,8 @@ interface Derived {
   netMarginPct: number;
 }
 
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
 function derive(row: Row, p: Params): Derived {
   const buyValueTaka = row.buyValueUSD * p.usdToTk;
   const vatAmount = row.saleValue * p.vatRate;
@@ -52,132 +55,213 @@ function derive(row: Row, p: Params): Derived {
   const aitForPurchases = buyValueTaka * p.taxRate;
   const netSaleValue = saleWithoutVatAit - aitForPurchases;
   const netCost =
-    buyValueTaka +
-    row.promoCommitment +
-    row.promoDisti +
-    row.amcService +
-    row.installation;
+    buyValueTaka + row.promoCommitment + row.promoDisti + row.amcService + row.installation;
   const netMargin = netSaleValue - netCost;
-  const netMarginPct =
-    netSaleValue !== 0 ? (netMargin / netSaleValue) * 100 : 0;
-  return {
-    buyValueTaka,
-    vatAmount,
-    aitAmount,
-    saleWithoutVatAit,
-    aitForPurchases,
-    netSaleValue,
-    netCost,
-    netMargin,
-    netMarginPct,
-  };
+  const netMarginPct = netSaleValue !== 0 ? (netMargin / netSaleValue) * 100 : 0;
+  return { buyValueTaka, vatAmount, aitAmount, saleWithoutVatAit, aitForPurchases, netSaleValue, netCost, netMargin, netMarginPct };
 }
 
 function fmt(n: number, decimals = 2) {
-  return n.toLocaleString("en-BD", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  return n.toLocaleString("en-BD", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 }
 
 const emptyRow = (id: number): Row => ({
-  id,
-  poRefNo: "",
-  poPlaceDate: "",
-  oemRefNo: "",
-  disti: "",
-  principle: "",
-  acManager: "",
-  type: "",
-  product: "",
-  invoiceNo: "",
-  clientName: "",
-  saleValue: 0,
-  bom: "",
-  buyValueUSD: 0,
-  promoCommitment: 0,
-  promoDisti: 0,
-  amcService: 0,
-  installation: 0,
+  id, poRefNo: "", poPlaceDate: "", oemRefNo: "", disti: "", principle: "",
+  acManager: "", type: "", product: "", invoiceNo: "", clientName: "",
+  saleValue: 0, bom: "", buyValueUSD: 0, promoCommitment: 0, promoDisti: 0,
+  amcService: 0, installation: 0,
 });
 
 const DEFAULT_PARAMS: Params = {
-  taxRate: 0.05,
-  vatRate: 0.1,
-  usdToTk: 135,
-  targetTopLine: 0,
-  targetBottomLine: 0,
+  taxRate: 0.05, vatRate: 0.1, usdToTk: 135, targetTopLine: 0, targetBottomLine: 0,
 };
 
+// ── Field Components ──────────────────────────────────────────────────────────
+
+function InputField({
+  label, value, onChange, type = "text", placeholder = "", accent = "blue",
+}: {
+  label: string; value: string | number; onChange: (v: string) => void;
+  type?: string; placeholder?: string; accent?: string;
+}) {
+  const accents: Record<string, string> = {
+    blue:   "focus:border-blue-400 focus:ring-blue-100",
+    teal:   "focus:border-teal-400 focus:ring-teal-100",
+    amber:  "focus:border-amber-400 focus:ring-amber-100",
+    orange: "focus:border-orange-400 focus:ring-orange-100",
+    slate:  "focus:border-slate-400 focus:ring-slate-100",
+  };
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+        {label}
+      </label>
+      <input
+        type={type}
+        placeholder={placeholder}
+        value={value === 0 && type === "number" ? "" : value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none transition-all focus:ring-2 ${accents[accent] ?? accents.blue} placeholder:text-slate-300`}
+      />
+    </div>
+  );
+}
+
+function CalcChip({
+  label, value, variant = "sky",
+}: {
+  label: string; value: string; variant?: "sky" | "orange" | "emerald" | "red" | "amber";
+}) {
+  const variants = {
+    sky:     "bg-sky-50 border-sky-200 text-sky-700",
+    orange:  "bg-orange-50 border-orange-200 text-orange-700",
+    emerald: "bg-emerald-50 border-emerald-200 text-emerald-700",
+    red:     "bg-red-50 border-red-200 text-red-600",
+    amber:   "bg-amber-50 border-amber-200 text-amber-700",
+  };
+  return (
+    <div className={`rounded-lg border px-3 py-2 ${variants[variant]}`}>
+      <div className="text-[9px] font-bold uppercase tracking-widest opacity-50 mb-0.5">{label}</div>
+      <div className="text-xs font-bold text-right tabular-nums">{value}</div>
+    </div>
+  );
+}
+
+function SectionLabel({ color, children }: { color: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2 mb-3">
+      <span className={`w-1 h-4 rounded-full ${color}`} />
+      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{children}</span>
+    </div>
+  );
+}
+
+// ── Row Card ──────────────────────────────────────────────────────────────────
+
+function RowCard({
+  row, idx, params, onUpdate, onDelete, canDelete,
+}: {
+  row: Row; idx: number; params: Params;
+  onUpdate: <K extends keyof Row>(key: K, value: Row[K]) => void;
+  onDelete: () => void; canDelete: boolean;
+}) {
+  const d = derive(row, params);
+
+  return (
+    <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden transition-shadow hover:shadow-md">
+
+      {/* Card header */}
+      <div className="flex items-center justify-between px-5 py-3 bg-slate-800">
+        <div className="flex items-center gap-3">
+          <span className="w-6 h-6 rounded-full bg-white/10 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+            {idx + 1}
+          </span>
+          <span className="text-xs font-semibold text-white/80 tracking-wide truncate">
+            {row.clientName || row.product || "New Entry"}
+          </span>
+          {row.type && (
+            <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-white/60 uppercase tracking-wider shrink-0">
+              {row.type}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${d.netMarginPct < 0 ? "bg-red-500/20 text-red-300" : "bg-emerald-500/20 text-emerald-300"}`}>
+            {fmt(d.netMarginPct)}%
+          </span>
+          {canDelete && (
+            <button
+              onClick={onDelete}
+              className="w-6 h-6 rounded-full bg-white/10 text-white/50 hover:bg-red-500 hover:text-white transition-all text-xs font-bold"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="p-5 space-y-5">
+
+        {/* ── Deal Information ── */}
+        <div>
+          <SectionLabel color="bg-slate-500">Deal Information</SectionLabel>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <InputField label="PO Ref No"    value={row.poRefNo}    onChange={(v) => onUpdate("poRefNo", v)}    placeholder="PO-2024-001" />
+            <InputField label="PO Place Date" value={row.poPlaceDate} onChange={(v) => onUpdate("poPlaceDate", v)} type="date" />
+            <InputField label="OEM Ref No"   value={row.oemRefNo}   onChange={(v) => onUpdate("oemRefNo", v)}   placeholder="OEM-001" />
+            <InputField label="Invoice No"   value={row.invoiceNo}  onChange={(v) => onUpdate("invoiceNo", v)}  placeholder="INV-001" />
+            <InputField label="Type"         value={row.type}       onChange={(v) => onUpdate("type", v)}       placeholder="e.g. Hardware" />
+            <InputField label="Distributor"  value={row.disti}      onChange={(v) => onUpdate("disti", v)}      placeholder="Distributor" />
+            <InputField label="Principle"    value={row.principle}  onChange={(v) => onUpdate("principle", v)}  placeholder="Principle" />
+            <InputField label="A/C Manager"  value={row.acManager}  onChange={(v) => onUpdate("acManager", v)}  placeholder="Manager name" />
+            <InputField label="Client Name"  value={row.clientName} onChange={(v) => onUpdate("clientName", v)} placeholder="Client / Company" />
+            <InputField label="Product"      value={row.product}    onChange={(v) => onUpdate("product", v)}    placeholder="Product description" />
+          </div>
+        </div>
+
+        {/* ── Revenue & Purchase ── */}
+        <div>
+          <SectionLabel color="bg-teal-500">Revenue &amp; Purchase</SectionLabel>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <InputField
+              label="Sale Value (TK)" value={row.saleValue}
+              onChange={(v) => onUpdate("saleValue", Number(v))}
+              type="number" placeholder="0.00" accent="teal"
+            />
+            <InputField
+              label="BOM Reference" value={row.bom}
+              onChange={(v) => onUpdate("bom", v)}
+              placeholder="BOM ref"
+            />
+            <InputField
+              label="Buy Value (US$)" value={row.buyValueUSD}
+              onChange={(v) => onUpdate("buyValueUSD", Number(v))}
+              type="number" placeholder="0.00" accent="amber"
+            />
+          </div>
+        </div>
+
+        {/* ── Operating Expenses ── */}
+        <div>
+          <SectionLabel color="bg-orange-500">Operating Expenses (TK)</SectionLabel>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <InputField label="Promo Commitment" value={row.promoCommitment} onChange={(v) => onUpdate("promoCommitment", Number(v))} type="number" placeholder="0.00" accent="orange" />
+            <InputField label="Promo Disti"      value={row.promoDisti}      onChange={(v) => onUpdate("promoDisti",      Number(v))} type="number" placeholder="0.00" accent="orange" />
+            <InputField label="AMC / Service"    value={row.amcService}      onChange={(v) => onUpdate("amcService",      Number(v))} type="number" placeholder="0.00" accent="orange" />
+            <InputField label="Installation"     value={row.installation}    onChange={(v) => onUpdate("installation",    Number(v))} type="number" placeholder="0.00" accent="orange" />
+          </div>
+        </div>
+
+        {/* ── Calculated Results ── */}
+        <div>
+          <SectionLabel color="bg-sky-500">Calculated Results</SectionLabel>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            <CalcChip label="Buy Value (TK)"     value={fmt(d.buyValueTaka)}     variant="sky" />
+            <CalcChip label="VAT (TK)"           value={fmt(d.vatAmount)}         variant="sky" />
+            <CalcChip label="AIT (TK)"           value={fmt(d.aitAmount)}         variant="sky" />
+            <CalcChip label="Sale w/o VAT & AIT" value={fmt(d.saleWithoutVatAit)} variant="sky" />
+            <CalcChip label="AIT for Purchases"  value={fmt(d.aitForPurchases)}   variant="sky" />
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-2.5">
+            <CalcChip label="Net Sale Value" value={fmt(d.netSaleValue)} variant="sky" />
+            <CalcChip label="Net Cost"       value={fmt(d.netCost)}      variant="orange" />
+            <CalcChip label="Net Margin (TK)" value={fmt(d.netMargin)}   variant={d.netMargin    < 0 ? "red" : "emerald"} />
+            <CalcChip label="Net Margin %"   value={`${fmt(d.netMarginPct)}%`} variant={d.netMarginPct < 0 ? "red" : "emerald"} />
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+}
+
+// ── Main Component ────────────────────────────────────────────────────────────
+
 export default function CostingSheet() {
-  const [params, setParams] = useState<Params>(DEFAULT_PARAMS);
-  const [rows, setRows] = useState<Row[]>([emptyRow(1)]);
-  const [nextId, setNextId] = useState(2);
-
+  const [params, setParams]     = useState<Params>(DEFAULT_PARAMS);
+  const [rows, setRows]         = useState<Row[]>([emptyRow(1)]);
+  const [nextId, setNextId]     = useState(2);
   const [isSaving, setIsSaving] = useState(false);
-
-  function buildSavePayload() {
-    const p = params;
-    const rowsData = rows.map((row) => {
-      const derived = derive(row, p);
-      return {
-        // Input fields
-        poRefNo: row.poRefNo,
-        poPlaceDate: row.poPlaceDate,
-        oemRefNo: row.oemRefNo,
-        disti: row.disti,
-        principle: row.principle,
-        acManager: row.acManager,
-        type: row.type,
-        product: row.product,
-        invoiceNo: row.invoiceNo,
-        clientName: row.clientName,
-        saleValue: row.saleValue,
-        bom: row.bom,
-        buyValueUSD: row.buyValueUSD,
-        promoCommitment: row.promoCommitment,
-        promoDisti: row.promoDisti,
-        amcService: row.amcService,
-        installation: row.installation,
-        // Derived / calculated fields
-        buyValueTaka: derived.buyValueTaka,
-        vatAmount: derived.vatAmount,
-        aitAmount: derived.aitAmount,
-        saleWithoutVatAit: derived.saleWithoutVatAit,
-        aitForPurchases: derived.aitForPurchases,
-        netSaleValue: derived.netSaleValue,
-        netCost: derived.netCost,
-        netMargin: derived.netMargin,
-        netMarginPct: derived.netMarginPct,
-      };
-    });
-
-    return {
-      savedAt: new Date().toISOString(),
-      parameters: p,
-      rows: rowsData,
-    };
-  }
-
-  async function handleSave() {
-    setIsSaving(true);
-    try {
-      const payload = buildSavePayload();
-
-      // ── Replace with your real API call ──────────────────────
-      // const res = await fetch("/api/costing-sheet", {
-      //   method: "POST",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify(payload),
-      // });
-      // const result = await res.json();
-      // ─────────────────────────────────────────────────────────
-
-      console.log("Payload ready for DB:", payload);
-    } finally {
-      setIsSaving(false);
-    }
-  }
 
   function updateParam<K extends keyof Params>(key: K, value: Params[K]) {
     setParams((p) => ({ ...p, [key]: value }));
@@ -200,456 +284,168 @@ export default function CostingSheet() {
 
   const totals = allDerived.reduce(
     (acc, d, i) => ({
-      saleValue: acc.saleValue + rows[i].saleValue,
-      buyValueTaka: acc.buyValueTaka + d.buyValueTaka,
-      vatAmount: acc.vatAmount + d.vatAmount,
-      aitAmount: acc.aitAmount + d.aitAmount,
-      saleWithoutVatAit: acc.saleWithoutVatAit + d.saleWithoutVatAit,
-      aitForPurchases: acc.aitForPurchases + d.aitForPurchases,
+      saleValue:    acc.saleValue    + rows[i].saleValue,
       netSaleValue: acc.netSaleValue + d.netSaleValue,
-      netCost: acc.netCost + d.netCost,
-      netMargin: acc.netMargin + d.netMargin,
+      netCost:      acc.netCost      + d.netCost,
+      netMargin:    acc.netMargin    + d.netMargin,
     }),
-    {
-      saleValue: 0,
-      buyValueTaka: 0,
-      vatAmount: 0,
-      aitAmount: 0,
-      saleWithoutVatAit: 0,
-      aitForPurchases: 0,
-      netSaleValue: 0,
-      netCost: 0,
-      netMargin: 0,
-    },
+    { saleValue: 0, netSaleValue: 0, netCost: 0, netMargin: 0 },
   );
 
   const totalNetMarginPct =
-    totals.netSaleValue !== 0
-      ? (totals.netMargin / totals.netSaleValue) * 100
-      : 0;
+    totals.netSaleValue !== 0 ? (totals.netMargin / totals.netSaleValue) * 100 : 0;
 
-  const topLineVariance = totals.saleValue - params.targetTopLine;
-  const bottomLineVariance = totals.netMargin - params.targetBottomLine;
+  const topLineVariance    = totals.saleValue  - params.targetTopLine;
+  const bottomLineVariance = totals.netMargin  - params.targetBottomLine;
 
-  const fieldInput =
-    "w-full bg-white border border-slate-200 rounded px-2 py-1 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-blue-400";
-  const numInput =
-    "w-full bg-white border border-slate-200 rounded px-2 py-1 text-xs text-right text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-400 focus:border-blue-400";
+  async function handleSave() {
+    setIsSaving(true);
+    try {
+      const payload = {
+        savedAt:    new Date().toISOString(),
+        parameters: params,
+        rows: rows.map((row) => ({ ...row, ...derive(row, params) })),
+      };
+      // ── Replace with your real API call ─────────────────────
+      // const res = await fetch("/api/costing-sheet", {
+      //   method: "POST",
+      //   headers: { "Content-Type": "application/json" },
+      //   body: JSON.stringify(payload),
+      // });
+      // ─────────────────────────────────────────────────────────
+      console.log("Payload ready for DB:", payload);
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   const paramInput =
-    "w-full border border-slate-200 rounded-lg px-3 py-2 text-sm text-right text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-blue-400 bg-white";
-
-  /* ── column header helpers ── */
-  const th = (extra = "") =>
-    `px-3 py-2.5 text-xs font-semibold text-white border border-slate-600 whitespace-nowrap text-center ${extra}`;
+    "w-full border border-slate-200 rounded-lg px-3 py-2 text-sm text-right text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-blue-400 bg-white transition-all";
 
   return (
-    <div className="min-h-screen bg-white text-slate-800 pt-1">
-      {/* ── Page title ── */}
-      <div>
-        <div className="mb-1">
-          <h1 className=" text-2xl font-bold text-slate-500 uppercase tracking-widest">
-            Costing Sheet
-          </h1>
-        </div>
-      </div>
+    <div className="min-h-screen bg-slate-50 text-slate-800">
+      <div className="max-w-7xl mx-auto px-4 py-6 space-y-5">
 
-      {/* ── Parameters + Targets ── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
-        <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-2">
-          <h2 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-blue-500 inline-block" />
-            Parameters
-          </h2>
-          <div className="grid grid-cols-3 gap-4">
-            {[
-              {
-                label: "Tax / AIT (%)",
-                val: params.taxRate * 100,
-                set: (v: number) => updateParam("taxRate", v / 100),
-              },
-              {
-                label: "VAT (%)",
-                val: params.vatRate * 100,
-                set: (v: number) => updateParam("vatRate", v / 100),
-              },
-              {
-                label: "USD → TK",
-                val: params.usdToTk,
-                set: (v: number) => updateParam("usdToTk", v),
-              },
-            ].map(({ label, val, set }) => (
-              <div key={label}>
-                <label className="block text-xs font-medium text-slate-500 mb-1.5">
-                  {label}
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  className={paramInput}
-                  value={val}
-                  onChange={(e) => set(Number(e.target.value))}
-                />
-              </div>
-            ))}
+        {/* ── Page Header ── */}
+        <div className="flex items-end justify-between">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-1">Finance Tool</p>
+            <h1 className="text-3xl font-black text-slate-800 tracking-tight">Costing Sheet</h1>
+          </div>
+          <span className="text-[10px] text-slate-400 font-medium">
+            {rows.length} {rows.length === 1 ? "entry" : "entries"}
+          </span>
+        </div>
+
+        {/* ── Parameters + Targets ── */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
+            <div className="flex items-center gap-2 mb-4">
+              <span className="w-1 h-4 rounded-full bg-blue-500" />
+              <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Parameters</h2>
+            </div>
+            <div className="grid grid-cols-3 gap-4">
+              {[
+                { label: "Tax / AIT (%)", val: params.taxRate * 100,  set: (v: number) => updateParam("taxRate", v / 100) },
+                { label: "VAT (%)",       val: params.vatRate * 100,  set: (v: number) => updateParam("vatRate", v / 100) },
+                { label: "USD → TK",      val: params.usdToTk,        set: (v: number) => updateParam("usdToTk", v) },
+              ].map(({ label, val, set }) => (
+                <div key={label}>
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1.5">{label}</label>
+                  <input type="number" step="0.01" className={paramInput} value={val} onChange={(e) => set(Number(e.target.value))} />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
+            <div className="flex items-center gap-2 mb-4">
+              <span className="w-1 h-4 rounded-full bg-emerald-500" />
+              <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Targets &amp; Variance</h2>
+            </div>
+            <div className="grid grid-cols-2 gap-4 mb-3">
+              {[
+                { label: "Top Line (TK)",    val: params.targetTopLine,    set: (v: number) => updateParam("targetTopLine", v) },
+                { label: "Bottom Line (TK)", val: params.targetBottomLine, set: (v: number) => updateParam("targetBottomLine", v) },
+              ].map(({ label, val, set }) => (
+                <div key={label}>
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1.5">{label}</label>
+                  <input type="number" className={paramInput} value={val} onChange={(e) => set(Number(e.target.value))} />
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { label: "Top Line Variance",    val: topLineVariance },
+                { label: "Bottom Line Variance", val: bottomLineVariance },
+              ].map(({ label, val }) => (
+                <div key={label} className={`rounded-lg px-3 py-2 border ${val >= 0 ? "bg-emerald-50 border-emerald-200" : "bg-red-50 border-red-200"}`}>
+                  <div className="text-[9px] font-bold uppercase tracking-widest opacity-50 mb-0.5">{label}</div>
+                  <div className={`text-xs font-bold tabular-nums text-right ${val >= 0 ? "text-emerald-700" : "text-red-600"}`}>
+                    {val >= 0 ? "+" : ""}{fmt(val)}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-2">
-          <h2 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
-            Target
-          </h2>
-          <div className="grid grid-cols-2 gap-4">
-            {[
-              {
-                label: "Top Line (TK)",
-                val: params.targetTopLine,
-                set: (v: number) => updateParam("targetTopLine", v),
-                ring: "focus:ring-teal-400",
-              },
-              {
-                label: "Bottom Line (TK)",
-                val: params.targetBottomLine,
-                set: (v: number) => updateParam("targetBottomLine", v),
-                ring: "focus:ring-emerald-400",
-              },
-            ].map(({ label, val, set, ring }) => (
-              <div key={label}>
-                <label className="block text-xs font-medium text-slate-500 mb-1.5">
-                  {label}
-                </label>
-                <input
-                  type="number"
-                  className={`${paramInput} ${ring}`}
-                  value={val}
-                  onChange={(e) => set(Number(e.target.value))}
-                />
-              </div>
-            ))}
-          </div>
+        {/* ── Summary Bar ── */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {[
+            { label: "Total Sale Value", value: fmt(totals.saleValue),   color: "border-teal-200 bg-teal-50 text-teal-700" },
+            { label: "Net Sale Value",   value: fmt(totals.netSaleValue), color: "border-sky-200 bg-sky-50 text-sky-700" },
+            { label: "Net Cost",         value: fmt(totals.netCost),      color: "border-orange-200 bg-orange-50 text-orange-700" },
+            {
+              label: "Net Margin",
+              value: `${fmt(totals.netMargin)} (${fmt(totalNetMarginPct)}%)`,
+              color: totals.netMargin < 0
+                ? "border-red-200 bg-red-50 text-red-600"
+                : "border-emerald-200 bg-emerald-50 text-emerald-700",
+            },
+          ].map(({ label, value, color }) => (
+            <div key={label} className={`rounded-xl border px-4 py-3 ${color}`}>
+              <div className="text-[9px] font-bold uppercase tracking-widest opacity-50 mb-1">{label}</div>
+              <div className="text-sm font-black tabular-nums">{value}</div>
+            </div>
+          ))}
         </div>
-      </div>
 
-      {/* ── Main table ── */}
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="min-w-max w-full border-collapse text-xs">
-            <thead>
-              {/* Group header row */}
-              <tr>
-                <th
-                  colSpan={11}
-                  className="bg-slate-800 text-white text-center text-xs font-bold py-2 border border-slate-700 tracking-wide"
-                >
-                  Deal Information
-                </th>
-                <th className="bg-teal-700 text-white text-center text-xs font-bold py-2 border border-slate-700">
-                  Revenue
-                </th>
-                <th
-                  colSpan={2}
-                  className="bg-amber-700 text-white text-center text-xs font-bold py-2 border border-slate-700"
-                >
-                  Purchase
-                </th>
-                <th
-                  colSpan={6}
-                  className="bg-sky-800 text-white text-center text-xs font-bold py-2 border border-slate-700"
-                >
-                  Tax Calculations
-                </th>
-                <th
-                  colSpan={5}
-                  className="bg-orange-700 text-white text-center text-xs font-bold py-2 border border-slate-700"
-                >
-                  Operating Expenses
-                </th>
-                <th
-                  colSpan={2}
-                  className="bg-emerald-700 text-white text-center text-xs font-bold py-2 border border-slate-700"
-                >
-                  Profitability
-                </th>
-                <th className="bg-slate-800 border border-slate-700" />
-              </tr>
-
-              {/* Column header row */}
-              <tr>
-                {/* Deal info */}
-                <th className={th("bg-slate-700 w-8")}>Sl</th>
-                <th className={th("bg-slate-700")}>PO Ref NO</th>
-                <th className={th("bg-slate-700")}>PO Place Date</th>
-                <th className={th("bg-slate-700")}>OEM Ref No</th>
-                <th className={th("bg-slate-700")}>Disti</th>
-                <th className={th("bg-slate-700")}>Principle</th>
-                <th className={th("bg-slate-700")}>A/C Manager</th>
-                <th className={th("bg-slate-700")}>Type</th>
-                <th className={th("bg-slate-700")}>Product</th>
-                <th className={th("bg-slate-700")}>Invoice No</th>
-                <th className={th("bg-slate-700")}>Client Name</th>
-                {/* Revenue */}
-                <th className={th("bg-teal-800")}>Sale Value (TK)</th>
-                {/* Purchase */}
-                <th className={th("bg-amber-800")}>BOM</th>
-                <th className={th("bg-amber-800")}>Buy Value (US$)</th>
-                {/* Tax */}
-                <th className={th("bg-sky-900")}>Buy Value (TK)</th>
-                <th className={th("bg-sky-900")}>VAT (TK)</th>
-                <th className={th("bg-sky-900")}>AIT (TK)</th>
-                <th className={th("bg-sky-900")}>Sale w/o VAT &amp; AIT</th>
-                <th className={th("bg-sky-900")}>AIT for Purchases</th>
-                <th className={th("bg-sky-900 font-bold")}>Net Sale Value</th>
-                {/* Expenses */}
-                <th className={th("bg-orange-800")}>Promo Commitment</th>
-                <th className={th("bg-orange-800")}>Promo Disti</th>
-                <th className={th("bg-orange-800")}>AMC / Service</th>
-                <th className={th("bg-orange-800")}>Installation</th>
-                <th className={th("bg-orange-800 font-bold")}>Net Cost</th>
-                {/* Profitability */}
-                <th className={th("bg-emerald-800")}>Net Margin (TK)</th>
-                <th className={th("bg-emerald-800")}>Net Margin %</th>
-                {/* Action */}
-                <th className={th("bg-slate-700")}>Del</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {rows.map((row, idx) => {
-                const d = allDerived[idx];
-                const stripe = idx % 2 === 0;
-
-                const base = `border border-slate-100 px-1.5 py-1 ${stripe ? "bg-white" : "bg-slate-50"}`;
-                const teal = `border border-slate-100 px-1.5 py-1 ${stripe ? "bg-teal-50" : "bg-teal-50/70"}`;
-                const amber = `border border-slate-100 px-1.5 py-1 ${stripe ? "bg-amber-50" : "bg-amber-50/70"}`;
-                const sky = `border border-slate-100 px-2 py-1 text-right text-slate-700 ${stripe ? "bg-sky-50" : "bg-sky-50/80"}`;
-                const netSaleCls = `border border-sky-200 px-2 py-1 text-right font-semibold text-sky-700 ${stripe ? "bg-sky-100" : "bg-sky-100/80"}`;
-                const orange = `border border-slate-100 px-1.5 py-1 ${stripe ? "bg-orange-50" : "bg-orange-50/70"}`;
-                const netCostCls = `border border-orange-200 px-2 py-1 text-right font-semibold text-orange-700 ${stripe ? "bg-orange-100" : "bg-orange-100/70"}`;
-                const profitCls = (neg: boolean) =>
-                  `border px-2 py-1 text-right font-semibold whitespace-nowrap ${
-                    neg
-                      ? "border-red-200 text-red-600 bg-red-50"
-                      : "border-emerald-200 text-emerald-700 bg-emerald-50"
-                  }`;
-
-                return (
-                  <tr
-                    key={row.id}
-                    className="hover:brightness-95 transition-all"
-                  >
-                    {/* Sl */}
-                    <td
-                      className={`${base} text-center text-slate-400 font-medium`}
-                    >
-                      {idx + 1}
-                    </td>
-                    {/* Text inputs — deal info */}
-                    {(
-                      [
-                        ["poRefNo", 90],
-                        ["poPlaceDate", 130, "date"],
-                        ["oemRefNo", 90],
-                        ["disti", 80],
-                        ["principle", 90],
-                        ["acManager", 90],
-                        ["type", 70],
-                        ["product", 100],
-                        ["invoiceNo", 80],
-                        ["clientName", 110],
-                      ] as [keyof Row, number, string?][]
-                    ).map(([key, minW, type]) => (
-                      <td key={key} className={base}>
-                        <input
-                          type={type ?? "text"}
-                          className={fieldInput}
-                          style={{ minWidth: minW }}
-                          value={row[key] as string}
-                          onChange={(e) =>
-                            updateRow(row.id, key, e.target.value)
-                          }
-                        />
-                      </td>
-                    ))}
-
-                    {/* Sale Value */}
-                    <td className={teal}>
-                      <input
-                        type="number"
-                        className={`${numInput} border-teal-200 focus:ring-teal-400`}
-                        style={{ minWidth: 100 }}
-                        value={row.saleValue || ""}
-                        onChange={(e) =>
-                          updateRow(row.id, "saleValue", Number(e.target.value))
-                        }
-                      />
-                    </td>
-
-                    {/* BOM */}
-                    <td className={amber}>
-                      <input
-                        className={`${fieldInput} border-amber-200 focus:ring-amber-400`}
-                        style={{ minWidth: 80 }}
-                        value={row.bom}
-                        onChange={(e) =>
-                          updateRow(row.id, "bom", e.target.value)
-                        }
-                      />
-                    </td>
-
-                    {/* Buy USD */}
-                    <td className={amber}>
-                      <input
-                        type="number"
-                        className={`${numInput} border-amber-200 focus:ring-amber-400`}
-                        style={{ minWidth: 90 }}
-                        value={row.buyValueUSD || ""}
-                        onChange={(e) =>
-                          updateRow(
-                            row.id,
-                            "buyValueUSD",
-                            Number(e.target.value),
-                          )
-                        }
-                      />
-                    </td>
-
-                    {/* Calculated: tax section */}
-                    <td className={sky}>{fmt(d.buyValueTaka)}</td>
-                    <td className={sky}>{fmt(d.vatAmount)}</td>
-                    <td className={sky}>{fmt(d.aitAmount)}</td>
-                    <td className={sky}>{fmt(d.saleWithoutVatAit)}</td>
-                    <td className={sky}>{fmt(d.aitForPurchases)}</td>
-                    <td className={netSaleCls}>{fmt(d.netSaleValue)}</td>
-
-                    {/* Expense inputs */}
-                    {(
-                      [
-                        ["promoCommitment", 100],
-                        ["promoDisti", 80],
-                        ["amcService", 80],
-                        ["installation", 80],
-                      ] as [keyof Row, number][]
-                    ).map(([key, minW]) => (
-                      <td key={key} className={orange}>
-                        <input
-                          type="number"
-                          className={`${numInput} border-orange-200 focus:ring-orange-400`}
-                          style={{ minWidth: minW }}
-                          value={(row[key] as number) || ""}
-                          onChange={(e) =>
-                            updateRow(row.id, key, Number(e.target.value))
-                          }
-                        />
-                      </td>
-                    ))}
-
-                    {/* Net Cost */}
-                    <td className={netCostCls}>{fmt(d.netCost)}</td>
-
-                    {/* Profitability */}
-                    <td className={profitCls(d.netMargin < 0)}>
-                      {fmt(d.netMargin)}
-                    </td>
-                    <td className={profitCls(d.netMarginPct < 0)}>
-                      {fmt(d.netMarginPct)}%
-                    </td>
-
-                    {/* Delete */}
-                    <td className={`${base} text-center`}>
-                      <button
-                        onClick={() => deleteRow(row.id)}
-                        disabled={rows.length === 1}
-                        className="w-6 h-6 rounded-full bg-red-100 text-red-500 hover:bg-red-500 hover:text-white disabled:opacity-25 disabled:cursor-not-allowed transition-colors text-xs font-bold"
-                      >
-                        ✕
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-
-            {/* Totals row */}
-            <tfoot>
-              <tr className="bg-slate-800 text-white font-semibold">
-                <td
-                  colSpan={11}
-                  className="border border-slate-600 px-3 py-2.5 text-xs text-right font-bold tracking-wide"
-                >
-                  TOTAL
-                </td>
-                <td className="border border-slate-600 px-2 py-2.5 text-xs text-right text-teal-300 font-bold">
-                  {fmt(totals.saleValue)}
-                </td>
-                <td className="border border-slate-600" />
-                <td className="border border-slate-600" />
-                <td className="border border-slate-600 px-2 py-2.5 text-xs text-right text-sky-300">
-                  {fmt(totals.buyValueTaka)}
-                </td>
-                <td className="border border-slate-600 px-2 py-2.5 text-xs text-right text-sky-300">
-                  {fmt(totals.vatAmount)}
-                </td>
-                <td className="border border-slate-600 px-2 py-2.5 text-xs text-right text-sky-300">
-                  {fmt(totals.aitAmount)}
-                </td>
-                <td className="border border-slate-600 px-2 py-2.5 text-xs text-right text-sky-300">
-                  {fmt(totals.saleWithoutVatAit)}
-                </td>
-                <td className="border border-slate-600 px-2 py-2.5 text-xs text-right text-sky-300">
-                  {fmt(totals.aitForPurchases)}
-                </td>
-                <td className="border border-slate-600 px-2 py-2.5 text-xs text-right text-sky-200 font-bold">
-                  {fmt(totals.netSaleValue)}
-                </td>
-                <td className="border border-slate-600" />
-                <td className="border border-slate-600" />
-                <td className="border border-slate-600" />
-                <td className="border border-slate-600" />
-                <td className="border border-slate-600 px-2 py-2.5 text-xs text-right text-orange-300 font-bold">
-                  {fmt(totals.netCost)}
-                </td>
-                <td
-                  className={`border border-slate-600 px-2 py-2.5 text-xs text-right font-bold ${
-                    totals.netMargin < 0 ? "text-red-400" : "text-emerald-400"
-                  }`}
-                >
-                  {fmt(totals.netMargin)}
-                </td>
-                <td
-                  className={`border border-slate-600 px-2 py-2.5 text-xs text-right font-bold ${
-                    totalNetMarginPct < 0 ? "text-red-400" : "text-emerald-400"
-                  }`}
-                >
-                  {fmt(totalNetMarginPct)}%
-                </td>
-                <td className="border border-slate-600" />
-              </tr>
-            </tfoot>
-          </table>
+        {/* ── Row Cards ── */}
+        <div className="space-y-4">
+          {rows.map((row, idx) => (
+            <RowCard
+              key={row.id}
+              row={row}
+              idx={idx}
+              params={params}
+              onUpdate={(key, value) => updateRow(row.id, key, value)}
+              onDelete={() => deleteRow(row.id)}
+              canDelete={rows.length > 1}
+            />
+          ))}
         </div>
-      </div>
 
-      <div className="mt-4 flex items-center gap-3">
-        {/* Add Row */}
-        <div>
+        {/* ── Action Buttons ── */}
+        <div className="flex items-center gap-3 pt-1 pb-6">
           <button
             onClick={addRow}
-            className="bg-slate-800 hover:bg-slate-700 text-white text-sm px-5 py-2 rounded-lg font-medium transition-colors shadow-sm flex items-center gap-2"
+            className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-sm px-5 py-2.5 rounded-xl font-semibold transition-all shadow-sm"
           >
-            <span className="text-base leading-none">+</span>
+            <span className="text-base leading-none font-bold">+</span>
             Add Row
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={isSaving}
+            className="flex items-center gap-2 bg-teal-700 hover:bg-teal-600 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 text-white text-sm px-5 py-2.5 rounded-xl font-semibold transition-all shadow-sm"
+          >
+            <span className="text-base leading-none">💾</span>
+            {isSaving ? "Saving…" : "Save"}
           </button>
         </div>
 
-        {/* Save Button */}
-        <button
-          onClick={handleSave}
-          disabled={isSaving}
-          className="bg-teal-700 hover:bg-teal-600 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm px-5 py-2 rounded-lg font-medium transition-colors shadow-sm flex items-center gap-2"
-        >
-          <span className="text-base leading-none">💾</span>
-          {isSaving ? "Saving..." : "Save"}
-        </button>
       </div>
     </div>
   );
