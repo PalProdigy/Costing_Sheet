@@ -35,7 +35,9 @@ interface Row {
   invoiceNo: string;
   clientName: string;
   saleValue: number;
-  bom: string;         // filename / label
+  bom: string;
+  bomOemName: string;
+  bomSolutionName: string;
   bomItems: BomItem[];
   buyValueUSD: number;
   promoCommitment: number;
@@ -98,8 +100,8 @@ const emptyRow = (id: number): Row => ({
   id, poRefNo: "", poPlaceDate: "", oemRefNo: "", disti: "",
   principle: "", acManager: "", type: "", product: "",
   invoiceNo: "", clientName: "",
-  saleValue: 0, bom: "", bomItems: [], buyValueUSD: 0,
-  promoCommitment: 0, promoDisti: 0, amcService: 0, installation: 0,
+  saleValue: 0, bom: "", bomOemName: "", bomSolutionName: "", bomItems: [],
+  buyValueUSD: 0, promoCommitment: 0, promoDisti: 0, amcService: 0, installation: 0,
 });
 
 const DEFAULT_PARAMS: Params = {
@@ -108,327 +110,6 @@ const DEFAULT_PARAMS: Params = {
 };
 
 const STORAGE_KEY = "nhq_costing_sheet";
-
-// ── BOM Modal ──────────────────────────────────────────────────────────────────
-
-function BomModal({
-  initial,
-  onConfirm,
-  onClose,
-}: {
-  initial: { bom: string; bomItems: BomItem[] };
-  onConfirm: (bom: string, items: BomItem[]) => void;
-  onClose: () => void;
-}) {
-  const [fileName, setFileName] = useState(initial.bom);
-  const [items, setItems]       = useState<BomItem[]>(
-    initial.bomItems.length ? initial.bomItems : [emptyBomItem(1)],
-  );
-  const [isDragging, setIsDragging] = useState(false);
-  const [parseError, setParseError] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  const nextSl = items.length ? Math.max(...items.map((i) => i.sl)) + 1 : 1;
-
-  /* ── xlsx parsing ── */
-  const parseFile = useCallback(async (file: File) => {
-    setParseError(null);
-    try {
-      const buffer = await file.arrayBuffer();
-      const wb = XLSX.read(buffer, { type: "buffer" });
-
-      // Prefer sheet named "BOM", else use active/first sheet
-      const sheetName =
-        wb.SheetNames.find((n) => n.toLowerCase() === "bom") ??
-        wb.SheetNames[0];
-      const ws = wb.Sheets[sheetName];
-
-      // sheet_to_json with header:1 gives array of arrays
-      const raw = XLSX.utils.sheet_to_json<(string | number)[]>(ws, {
-        header: 1,
-        defval: "",
-      });
-
-      // Find header row: look for a row that contains "description" or "qty"
-      let headerIdx = -1;
-      for (let i = 0; i < raw.length; i++) {
-        const row = raw[i].map((c) => String(c).toLowerCase().trim());
-        if (
-          row.some((c) => c.includes("description") || c.includes("desc")) &&
-          row.some((c) => c.includes("qty") || c.includes("quantity"))
-        ) {
-          headerIdx = i;
-          break;
-        }
-      }
-
-      if (headerIdx === -1) {
-        setParseError(
-          `No header row with "Description" and "Qty" found in sheet "${sheetName}". ` +
-          "Loaded as empty BOM — fill manually.",
-        );
-        setFileName(file.name);
-        return;
-      }
-
-      const headers = raw[headerIdx].map((c) => String(c).toLowerCase().trim());
-      const col = (keyword: string) =>
-        headers.findIndex((h) => h.includes(keyword));
-
-      const iDesc  = col("desc");
-      const iQty   = col("qty");
-      const iUnit  = col("unit");
-      const iTotal = col("total");
-
-      const parsed: BomItem[] = [];
-      for (let r = headerIdx + 1; r < raw.length; r++) {
-        const cells = raw[r];
-        const desc  = String(cells[iDesc] ?? "").trim();
-        if (!desc) continue;                          // skip blank rows
-        const qty   = Number(cells[iQty]  ?? 0) || 0;
-        const unit  = Number(cells[iUnit] ?? 0) || 0;
-        // use spreadsheet total if present, else compute
-        const total =
-          iTotal >= 0 && Number(cells[iTotal])
-            ? Number(cells[iTotal])
-            : qty * unit;
-        parsed.push({ sl: parsed.length + 1, description: desc, qty, unitPrice: unit, totalPrice: total });
-      }
-
-      if (!parsed.length) {
-        setParseError(`Sheet "${sheetName}" parsed but contained no data rows.`);
-        setFileName(file.name);
-        return;
-      }
-
-      setItems(parsed);
-      setFileName(file.name);
-    } catch {
-      setParseError("Could not read this file. Make sure it is a valid .xlsx file.");
-    }
-  }, []);
-
-  function handleFiles(files: FileList | null) {
-    if (!files?.length) return;
-    parseFile(files[0]);
-  }
-
-  function updateItem(sl: number, patch: Partial<BomItem>) {
-    setItems((prev) =>
-      prev.map((item) => {
-        if (item.sl !== sl) return item;
-        const updated = { ...item, ...patch };
-        // recalculate totalPrice if qty or unitPrice changed
-        if ("qty" in patch || "unitPrice" in patch) {
-          updated.totalPrice = updated.qty * updated.unitPrice;
-        }
-        return updated;
-      }),
-    );
-  }
-
-  function addItem() {
-    setItems((prev) => [...prev, emptyBomItem(nextSl)]);
-  }
-
-  function removeItem(sl: number) {
-    setItems((prev) => prev.filter((i) => i.sl !== sl));
-  }
-
-  const grandTotal = bomTotal(items);
-
-  // Close on Escape
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [onClose]);
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-    >
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
-
-        {/* Modal header */}
-        <div className="flex items-center justify-between px-6 py-4 bg-slate-800 shrink-0">
-          <div className="flex items-center gap-3">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="w-5 h-5 text-white/70">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z" />
-              <path d="M14 2v6h6M9 13h6M9 17h4" />
-            </svg>
-            <div>
-              <h2 className="text-sm font-bold text-white">Bill of Materials</h2>
-              {fileName && (
-                <p className="text-[10px] text-white/50 truncate max-w-xs">{fileName}</p>
-              )}
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-7 h-7 flex items-center justify-center rounded-full bg-white/10 text-white/60 hover:bg-red-500 hover:text-white transition-all text-sm font-bold"
-          >✕</button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto">
-          {/* Upload zone */}
-          <div className="p-6 border-b border-slate-100">
-            <div
-              onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setIsDragging(false);
-                handleFiles(e.dataTransfer.files);
-              }}
-              onClick={() => fileRef.current?.click()}
-              className={`flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-6 cursor-pointer transition-all ${
-                isDragging
-                  ? "border-blue-400 bg-blue-50"
-                  : "border-slate-200 hover:border-blue-300 hover:bg-slate-50"
-              }`}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-8 h-8 text-slate-400">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="17 8 12 3 7 8" />
-                <line x1="12" y1="3" x2="12" y2="15" />
-              </svg>
-              <p className="text-sm font-medium text-slate-600">
-                {isDragging ? "Drop your BOM file here" : "Upload BOM Excel file"}
-              </p>
-              <p className="text-xs text-slate-400">
-                Drag &amp; drop or click — .xlsx accepted
-              </p>
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".xlsx,.xls"
-                className="hidden"
-                onChange={(e) => handleFiles(e.target.files)}
-              />
-            </div>
-
-            {parseError && (
-              <div className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2.5">
-                <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-amber-500 shrink-0 mt-0.5">
-                  <path fillRule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495ZM10 5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 10 5Zm0 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clipRule="evenodd" />
-                </svg>
-                <p className="text-xs text-amber-700">{parseError}</p>
-              </div>
-            )}
-          </div>
-
-          {/* BOM table */}
-          <div className="p-6">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                BOM Items ({items.length})
-              </span>
-              <button
-                onClick={addItem}
-                className="flex items-center gap-1.5 text-[11px] font-semibold text-blue-600 hover:text-blue-800 transition-colors"
-              >
-                <span className="text-base leading-none">+</span> Add Item
-              </button>
-            </div>
-
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="w-full border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-100 text-slate-600">
-                    <th className="px-3 py-2.5 text-left font-semibold border-b border-slate-200 w-10">Sl</th>
-                    <th className="px-3 py-2.5 text-left font-semibold border-b border-slate-200">Description</th>
-                    <th className="px-3 py-2.5 text-right font-semibold border-b border-slate-200 w-20">Qty</th>
-                    <th className="px-3 py-2.5 text-right font-semibold border-b border-slate-200 w-32">Unit Price (TK)</th>
-                    <th className="px-3 py-2.5 text-right font-semibold border-b border-slate-200 w-32">Total Price (TK)</th>
-                    <th className="px-3 py-2.5 border-b border-slate-200 w-8" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((item, idx) => (
-                    <tr key={item.sl} className={idx % 2 === 0 ? "bg-white" : "bg-slate-50"}>
-                      <td className="px-3 py-1.5 text-slate-400 font-medium border-b border-slate-100">
-                        {item.sl}
-                      </td>
-                      <td className="px-2 py-1.5 border-b border-slate-100">
-                        <input
-                          className="w-full bg-transparent rounded px-1 py-0.5 text-slate-800 border border-transparent focus:border-blue-300 focus:bg-white focus:outline-none"
-                          value={item.description}
-                          placeholder="Item description"
-                          onChange={(e) => updateItem(item.sl, { description: e.target.value })}
-                        />
-                      </td>
-                      <td className="px-2 py-1.5 border-b border-slate-100">
-                        <input
-                          type="number"
-                          className="w-full bg-transparent rounded px-1 py-0.5 text-right text-slate-800 border border-transparent focus:border-blue-300 focus:bg-white focus:outline-none"
-                          value={item.qty || ""}
-                          onChange={(e) => updateItem(item.sl, { qty: Number(e.target.value) })}
-                        />
-                      </td>
-                      <td className="px-2 py-1.5 border-b border-slate-100">
-                        <input
-                          type="number"
-                          className="w-full bg-transparent rounded px-1 py-0.5 text-right text-slate-800 border border-transparent focus:border-blue-300 focus:bg-white focus:outline-none"
-                          value={item.unitPrice || ""}
-                          onChange={(e) => updateItem(item.sl, { unitPrice: Number(e.target.value) })}
-                        />
-                      </td>
-                      <td className="px-3 py-1.5 text-right font-medium text-sky-700 border-b border-slate-100">
-                        {fmt(item.totalPrice)}
-                      </td>
-                      <td className="px-2 py-1.5 border-b border-slate-100 text-center">
-                        <button
-                          onClick={() => removeItem(item.sl)}
-                          disabled={items.length === 1}
-                          className="w-5 h-5 rounded-full text-red-400 hover:bg-red-500 hover:text-white disabled:opacity-25 disabled:cursor-not-allowed transition-all text-[10px] font-bold flex items-center justify-center"
-                        >✕</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="bg-slate-800 text-white font-semibold">
-                    <td colSpan={4} className="px-3 py-2 text-xs text-right">
-                      Grand Total
-                    </td>
-                    <td className="px-3 py-2 text-xs text-right text-emerald-400 font-bold">
-                      {fmt(grandTotal)}
-                    </td>
-                    <td />
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        {/* Modal footer */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-slate-100 bg-slate-50 shrink-0">
-          <div className="text-xs text-slate-500">
-            {items.length} item{items.length !== 1 ? "s" : ""} · Total:{" "}
-            <span className="font-semibold text-slate-700">{fmt(grandTotal)} TK</span>
-          </div>
-          <div className="flex gap-3">
-            <button
-              onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800 rounded-xl border border-slate-200 hover:border-slate-300 transition-all"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={() => onConfirm(fileName || "BOM", items)}
-              className="px-5 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl transition-all shadow-sm active:scale-95"
-            >
-              Confirm BOM
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ── Shared sub-components ──────────────────────────────────────────────────────
 
@@ -488,6 +169,311 @@ function SectionLabel({ color, children }: { color: string; children: React.Reac
   );
 }
 
+// ── BOM Modal ──────────────────────────────────────────────────────────────────
+
+function BomModal({
+  initial,
+  onConfirm,
+  onClose,
+}: {
+  initial: { bom: string; bomOemName: string; bomSolutionName: string; bomItems: BomItem[] };
+  onConfirm: (bom: string, items: BomItem[], oemName: string, solutionName: string) => void;
+  onClose: () => void;
+}) {
+  const [fileName, setFileName]         = useState(initial.bom);
+  const [oemName, setOemName]           = useState(initial.bomOemName);
+  const [solutionName, setSolutionName] = useState(initial.bomSolutionName);
+  const [items, setItems]               = useState<BomItem[]>(
+    initial.bomItems.length ? initial.bomItems : [emptyBomItem(1)],
+  );
+  const [isDragging, setIsDragging] = useState(false);
+  const [parseError, setParseError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const nextSl = items.length ? Math.max(...items.map((i) => i.sl)) + 1 : 1;
+
+  const parseFile = useCallback(async (file: File) => {
+    setParseError(null);
+    try {
+      const buffer = await file.arrayBuffer();
+      const wb = XLSX.read(buffer, { type: "buffer" });
+      const sheetName =
+        wb.SheetNames.find((n) => n.toLowerCase() === "bom") ?? wb.SheetNames[0];
+      const ws = wb.Sheets[sheetName];
+      const raw = XLSX.utils.sheet_to_json<(string | number)[]>(ws, { header: 1, defval: "" });
+
+      let headerIdx = -1;
+      for (let i = 0; i < raw.length; i++) {
+        const row = raw[i].map((c) => String(c).toLowerCase().trim());
+        if (
+          row.some((c) => c.includes("description") || c.includes("desc")) &&
+          row.some((c) => c.includes("qty") || c.includes("quantity"))
+        ) { headerIdx = i; break; }
+      }
+
+      if (headerIdx === -1) {
+        setParseError(`No header row found in sheet "${sheetName}". Fill manually.`);
+        setFileName(file.name);
+        return;
+      }
+
+      const headers = raw[headerIdx].map((c) => String(c).toLowerCase().trim());
+      const col = (kw: string) => headers.findIndex((h) => h.includes(kw));
+      const iDesc = col("desc"); const iQty = col("qty");
+      const iUnit = col("unit"); const iTotal = col("total");
+
+      const parsed: BomItem[] = [];
+      for (let r = headerIdx + 1; r < raw.length; r++) {
+        const cells = raw[r];
+        const desc = String(cells[iDesc] ?? "").trim();
+        if (!desc) continue;
+        const qty   = Number(cells[iQty]  ?? 0) || 0;
+        const unit  = Number(cells[iUnit] ?? 0) || 0;
+        const total = iTotal >= 0 && Number(cells[iTotal]) ? Number(cells[iTotal]) : qty * unit;
+        parsed.push({ sl: parsed.length + 1, description: desc, qty, unitPrice: unit, totalPrice: total });
+      }
+
+      if (!parsed.length) {
+        setParseError(`Sheet "${sheetName}" had no data rows.`);
+        setFileName(file.name);
+        return;
+      }
+      setItems(parsed);
+      setFileName(file.name);
+    } catch {
+      setParseError("Could not read this file. Make sure it is a valid .xlsx file.");
+    }
+  }, []);
+
+  function handleFiles(files: FileList | null) {
+    if (!files?.length) return;
+    parseFile(files[0]);
+  }
+
+  function updateItem(sl: number, patch: Partial<BomItem>) {
+    setItems((prev) =>
+      prev.map((item) => {
+        if (item.sl !== sl) return item;
+        const updated = { ...item, ...patch };
+        if ("qty" in patch || "unitPrice" in patch) {
+          updated.totalPrice = updated.qty * updated.unitPrice;
+        }
+        return updated;
+      }),
+    );
+  }
+
+  function addItem() {
+    setItems((prev) => [...prev, emptyBomItem(nextSl)]);
+  }
+
+  function removeItem(sl: number) {
+    setItems((prev) => prev.filter((i) => i.sl !== sl));
+  }
+
+  const grandTotal = bomTotal(items);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="bg-slate-50 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+
+        {/* Modal header */}
+        <div className="flex items-center justify-between px-5 py-3 bg-slate-800 shrink-0">
+          <div className="flex items-center gap-3">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="w-5 h-5 text-white/70">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z" />
+              <path d="M14 2v6h6M9 13h6M9 17h4" />
+            </svg>
+            <div>
+              <h2 className="text-sm font-bold text-white">Bill of Materials</h2>
+              {fileName && <p className="text-[10px] text-white/50 truncate max-w-xs">{fileName}</p>}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => fileRef.current?.click()}
+              onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => { e.preventDefault(); setIsDragging(false); handleFiles(e.dataTransfer.files); }}
+              className={`flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1.5 rounded-lg transition-all ${
+                isDragging
+                  ? "bg-blue-500 text-white"
+                  : "bg-white/10 text-white/70 hover:bg-white/20 hover:text-white"
+              }`}
+            >
+              <svg viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5">
+                <path d="M9.25 13.25a.75.75 0 0 0 1.5 0V4.636l2.955 3.129a.75.75 0 0 0 1.09-1.03l-4.25-4.5a.75.75 0 0 0-1.09 0l-4.25 4.5a.75.75 0 1 0 1.09 1.03L9.25 4.636v8.614Z" />
+                <path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z" />
+              </svg>
+              Import from Excel
+            </button>
+            <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={(e) => handleFiles(e.target.files)} />
+            <button
+              onClick={onClose}
+              className="w-7 h-7 flex items-center justify-center rounded-full bg-white/10 text-white/60 hover:bg-red-500 hover:text-white transition-all text-sm font-bold"
+            >✕</button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+
+          {parseError && (
+            <div className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2.5">
+              <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-amber-500 shrink-0 mt-0.5">
+                <path fillRule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495ZM10 5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 10 5Zm0 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clipRule="evenodd" />
+              </svg>
+              <p className="text-xs text-amber-700">{parseError}</p>
+            </div>
+          )}
+
+          {/* BOM Details */}
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+            <SectionLabel color="bg-blue-500">BOM Details</SectionLabel>
+            <div className="grid grid-cols-2 gap-3">
+              <InputField
+                label="OEM / Product Name"
+                value={oemName}
+                onChange={setOemName}
+                placeholder="e.g. Cisco, HPE, Dell"
+                accent="blue"
+              />
+              <InputField
+                label="Solution Name"
+                value={solutionName}
+                onChange={setSolutionName}
+                placeholder="e.g. Network Refresh Phase 1"
+                accent="blue"
+              />
+            </div>
+          </div>
+
+          {/* BOM Items */}
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <span className="w-1 h-4 rounded-full bg-teal-500" />
+                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600">
+                  Items ({items.length})
+                </span>
+              </div>
+              <button
+                onClick={addItem}
+                className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-xs px-3.5 py-1.5 rounded-lg font-semibold transition-all shadow-sm"
+              >
+                <span className="text-sm leading-none font-bold">+</span> Add New Row
+              </button>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-800 text-white">
+                    <th className="px-3 py-2.5 text-center font-semibold w-10">#</th>
+                    <th className="px-3 py-2.5 text-left font-semibold">Description</th>
+                    <th className="px-3 py-2.5 text-right font-semibold w-20">Qty</th>
+                    <th className="px-3 py-2.5 text-right font-semibold w-32">Unit Price (TK)</th>
+                    <th className="px-3 py-2.5 text-right font-semibold w-32">Total Price (TK)</th>
+                    <th className="px-3 py-2.5 w-8" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item, idx) => (
+                    <tr
+                      key={item.sl}
+                      className={`border-b border-slate-100 transition-colors ${idx % 2 === 0 ? "bg-white" : "bg-slate-50"} hover:bg-blue-50/40`}
+                    >
+                      <td className="px-3 py-2 text-slate-400 font-medium text-center">{idx + 1}</td>
+                      <td className="px-2 py-1.5">
+                        <input
+                          className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-slate-800 outline-none transition-all focus:border-blue-300 focus:bg-white focus:ring-2 focus:ring-blue-100 placeholder:text-slate-300"
+                          value={item.description}
+                          placeholder="Item description"
+                          onChange={(e) => updateItem(item.sl, { description: e.target.value })}
+                        />
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <input
+                          type="number"
+                          className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-right text-slate-800 outline-none transition-all focus:border-blue-300 focus:bg-white focus:ring-2 focus:ring-blue-100"
+                          value={item.qty || ""}
+                          onChange={(e) => updateItem(item.sl, { qty: Number(e.target.value) })}
+                        />
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <input
+                          type="number"
+                          className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-right text-slate-800 outline-none transition-all focus:border-blue-300 focus:bg-white focus:ring-2 focus:ring-blue-100"
+                          value={item.unitPrice || ""}
+                          onChange={(e) => updateItem(item.sl, { unitPrice: Number(e.target.value) })}
+                        />
+                      </td>
+                      <td className="px-3 py-2 text-right font-semibold text-teal-700 tabular-nums">
+                        {fmt(item.totalPrice)}
+                      </td>
+                      <td className="px-2 py-2 text-center">
+                        <button
+                          onClick={() => removeItem(item.sl)}
+                          disabled={items.length === 1}
+                          className="w-5 h-5 rounded-full text-slate-300 hover:bg-red-500 hover:text-white disabled:opacity-25 disabled:cursor-not-allowed transition-all text-[10px] font-bold flex items-center justify-center mx-auto"
+                        >✕</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-slate-800 text-white">
+                    <td colSpan={4} className="px-3 py-2.5 text-xs font-semibold text-right text-white/70">
+                      Grand Total
+                    </td>
+                    <td className="px-3 py-2.5 text-xs font-black text-right text-emerald-400 tabular-nums">
+                      {fmt(grandTotal)}
+                    </td>
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        {/* Modal footer */}
+        <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200 bg-white shrink-0">
+          <div className="text-xs text-slate-500">
+            {items.length} item{items.length !== 1 ? "s" : ""} · Total:{" "}
+            <span className="font-semibold text-slate-700">{fmt(grandTotal)} TK</span>
+          </div>
+          <div className="flex gap-3">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800 rounded-xl border border-slate-200 hover:border-slate-300 transition-all"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={() => onConfirm(fileName || "BOM", items, oemName, solutionName)}
+              className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-sm px-5 py-2 rounded-xl font-semibold transition-all shadow-sm"
+            >
+              <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+                <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clipRule="evenodd" />
+              </svg>
+              Confirm BOM
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Row Card ───────────────────────────────────────────────────────────────────
 
 function RowCard({
@@ -500,17 +486,19 @@ function RowCard({
   const d = derive(row, params);
   const [bomOpen, setBomOpen] = useState(false);
 
-  const bomLabel = row.bom || "Update / Edit BOM";
+  const bomLabel = row.bom || "Upload / Edit BOM";
   const hasBom   = row.bomItems.length > 0;
 
   return (
     <>
       {bomOpen && (
         <BomModal
-          initial={{ bom: row.bom, bomItems: row.bomItems }}
-          onConfirm={(fileName, items) => {
+          initial={{ bom: row.bom, bomOemName: row.bomOemName, bomSolutionName: row.bomSolutionName, bomItems: row.bomItems }}
+          onConfirm={(fileName, items, oemName, solutionName) => {
             onUpdate("bom", fileName);
             onUpdate("bomItems", items);
+            onUpdate("bomOemName", oemName);
+            onUpdate("bomSolutionName", solutionName);
             setBomOpen(false);
           }}
           onClose={() => setBomOpen(false)}
@@ -565,13 +553,11 @@ function RowCard({
           <div>
             <SectionLabel color="bg-teal-500">Revenue &amp; Purchase</SectionLabel>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <InputField label="Sale Value (TK)" value={row.saleValue}   onChange={(v) => onUpdate("saleValue", Number(v))}   type="number" placeholder="0.00" accent="teal" />
+              <InputField label="Sale Value (TK)" value={row.saleValue} onChange={(v) => onUpdate("saleValue", Number(v))} type="number" placeholder="0.00" accent="teal" />
 
               {/* BOM — modal trigger */}
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                  BOM
-                </label>
+                <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500">BOM</label>
                 <button
                   onClick={() => setBomOpen(true)}
                   className={`w-full rounded-lg border px-3 py-2 text-xs text-left transition-all flex items-center justify-between gap-2 ${
@@ -595,18 +581,22 @@ function RowCard({
                 </button>
                 {hasBom && (
                   <p className="text-[10px] text-slate-400 tabular-nums">
+                    {row.bomOemName && <span className="font-medium">{row.bomOemName}</span>}
+                    {row.bomOemName && row.bomSolutionName && " · "}
+                    {row.bomSolutionName && <span>{row.bomSolutionName}</span>}
+                    {(row.bomOemName || row.bomSolutionName) && " · "}
                     Total: {fmt(bomTotal(row.bomItems))} TK
                   </p>
                 )}
               </div>
 
               <InputField label="Buy Value (US$)" value={row.buyValueUSD} onChange={(v) => onUpdate("buyValueUSD", Number(v))} type="number" placeholder="0.00" accent="amber" />
-              <CalcChip label="Buy Value (TK)"         value={fmt(d.buyValueTaka)}      variant="sky" />
-              <CalcChip label="VAT (TK)"               value={fmt(d.vatAmount)}          variant="sky" />
-              <CalcChip label="Tax / Income Tax (TK)"  value={fmt(d.taxAmount)}          variant="sky" />
-              <CalcChip label="AIT on Sale (TK)"       value={fmt(d.aitAmount)}          variant="sky" />
-              <CalcChip label="AIT for Purchases (TK)" value={fmt(d.aitForPurchases)}    variant="sky" />
-              <CalcChip label="Net Sale Value"         value={fmt(d.netSaleValue)}       variant="sky" />
+              <CalcChip label="Buy Value (TK)"         value={fmt(d.buyValueTaka)}   variant="sky" />
+              <CalcChip label="VAT (TK)"               value={fmt(d.vatAmount)}       variant="sky" />
+              <CalcChip label="Tax / Income Tax (TK)"  value={fmt(d.taxAmount)}       variant="sky" />
+              <CalcChip label="AIT on Sale (TK)"       value={fmt(d.aitAmount)}       variant="sky" />
+              <CalcChip label="AIT for Purchases (TK)" value={fmt(d.aitForPurchases)} variant="sky" />
+              <CalcChip label="Net Sale Value"         value={fmt(d.netSaleValue)}    variant="sky" />
             </div>
           </div>
 
@@ -629,7 +619,7 @@ function RowCard({
               <CalcChip label="Net Cost (TK)"           value={fmt(d.netCost)}           variant="orange" />
               <CalcChip label="Net Margin (TK)"         value={fmt(d.netMargin)}         variant={d.netMargin < 0 ? "red" : "emerald"} />
               <CalcChip label="Net Margin %"            value={`${fmt(d.netMarginPct)}%`} variant={d.netMarginPct < 0 ? "red" : "emerald"} />
-              <CalcChip label="Net Sale Value"          value={fmt(d.netSaleValue)}       variant="sky" />
+              <CalcChip label="Net Sale Value"          value={fmt(d.netSaleValue)}      variant="sky" />
             </div>
           </div>
         </div>
