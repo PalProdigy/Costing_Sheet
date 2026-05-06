@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 
 interface Params {
@@ -118,9 +119,7 @@ export default function CostingSheet() {
   }
 
   function updateRow<K extends keyof Row>(id: number, key: K, value: Row[K]) {
-    setRows((rs) =>
-      rs.map((r) => (r.id === id ? { ...r, [key]: value } : r))
-    );
+    setRows((rs) => rs.map((r) => (r.id === id ? { ...r, [key]: value } : r)));
   }
 
   function addRow() {
@@ -156,7 +155,7 @@ export default function CostingSheet() {
       netSaleValue: 0,
       netCost: 0,
       netMargin: 0,
-    }
+    },
   );
 
   const totalNetMarginPct =
@@ -181,11 +180,14 @@ export default function CostingSheet() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 p-4 md:p-6">
       {/* ── Page title ── */}
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-800">Costing Sheet</h1>
-        <p className="text-slate-500 text-sm mt-0.5">
-          Top &amp; Bottom Line Calculation
-        </p>
+      <div>
+        
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-slate-800">Costing Sheet</h1>
+          <p className="text-slate-500 text-sm mt-0.5">
+            Top &amp; Bottom Line Calculation
+          </p>
+        </div>
       </div>
 
       {/* ── Parameters + Targets ── */}
@@ -331,9 +333,7 @@ export default function CostingSheet() {
                 <th className={th("bg-sky-900")}>Buy Value (TK)</th>
                 <th className={th("bg-sky-900")}>VAT (TK)</th>
                 <th className={th("bg-sky-900")}>AIT (TK)</th>
-                <th className={th("bg-sky-900")}>
-                  Sale w/o VAT &amp; AIT
-                </th>
+                <th className={th("bg-sky-900")}>Sale w/o VAT &amp; AIT</th>
                 <th className={th("bg-sky-900")}>AIT for Purchases</th>
                 <th className={th("bg-sky-900 font-bold")}>Net Sale Value</th>
                 {/* Expenses */}
@@ -370,9 +370,14 @@ export default function CostingSheet() {
                   }`;
 
                 return (
-                  <tr key={row.id} className="hover:brightness-95 transition-all">
+                  <tr
+                    key={row.id}
+                    className="hover:brightness-95 transition-all"
+                  >
                     {/* Sl */}
-                    <td className={`${base} text-center text-slate-400 font-medium`}>
+                    <td
+                      className={`${base} text-center text-slate-400 font-medium`}
+                    >
                       {idx + 1}
                     </td>
                     {/* Text inputs — deal info */}
@@ -439,7 +444,7 @@ export default function CostingSheet() {
                           updateRow(
                             row.id,
                             "buyValueUSD",
-                            Number(e.target.value)
+                            Number(e.target.value),
                           )
                         }
                       />
@@ -542,18 +547,14 @@ export default function CostingSheet() {
                 </td>
                 <td
                   className={`border border-slate-600 px-2 py-2.5 text-xs text-right font-bold ${
-                    totals.netMargin < 0
-                      ? "text-red-400"
-                      : "text-emerald-400"
+                    totals.netMargin < 0 ? "text-red-400" : "text-emerald-400"
                   }`}
                 >
                   {fmt(totals.netMargin)}
                 </td>
                 <td
                   className={`border border-slate-600 px-2 py-2.5 text-xs text-right font-bold ${
-                    totalNetMarginPct < 0
-                      ? "text-red-400"
-                      : "text-emerald-400"
+                    totalNetMarginPct < 0 ? "text-red-400" : "text-emerald-400"
                   }`}
                 >
                   {fmt(totalNetMarginPct)}%
