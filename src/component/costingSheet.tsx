@@ -174,11 +174,12 @@ function CalcChip({
     amber: "bg-amber-50 border-amber-200 text-amber-700",
   };
   return (
-    <div className={`rounded-lg border px-3 py-2 ${variants[variant]}`}>
-      <div className="text-[9px] font-bold uppercase tracking-widest opacity-50 mb-0.5">
+    <div className={` flex flex-col gap-1`}>
+      
+      <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500  ">
         {label}
-      </div>
-      <div className="text-xs font-bold text-right tabular-nums">{value}</div>
+      </label>
+      <div className={`text-xs font-bold text-right tabular-nums rounded-lg border px-3 py-2 ${variants[variant]}`}>{value}</div>
     </div>
   );
 }
@@ -541,7 +542,7 @@ export default function CostingSheet() {
         </div>
 
         {/* ── Parameters + Targets ── */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-4 py-2">
             <div className="flex items-center gap-2 mb-0">
               <span className="w-1 h-4 rounded-full bg-blue-500" />
@@ -588,40 +589,7 @@ export default function CostingSheet() {
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-4 py-2">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="w-1 h-4 rounded-full bg-emerald-500" />
-              <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                Targets &amp; Variance
-              </h2>
-            </div>
-            <div className="grid grid-cols-2 gap-4 mb-0">
-              {[
-                {
-                  label: "Top Line (TK)",
-                  val: params.targetTopLine,
-                  set: (v: number) => updateParam("targetTopLine", v),
-                },
-                {
-                  label: "Bottom Line (TK)",
-                  val: params.targetBottomLine,
-                  set: (v: number) => updateParam("targetBottomLine", v),
-                },
-              ].map(({ label, val, set }) => (
-                <div key={label}>
-                  <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
-                    {label}
-                  </label>
-                  <input
-                    type="number"
-                    className={paramInput}
-                    value={val}
-                    onChange={(e) => set(Number(e.target.value))}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
+          
         </div>
 
         {/* ── Summary Bar ── */}
