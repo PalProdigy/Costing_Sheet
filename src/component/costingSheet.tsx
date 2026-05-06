@@ -93,7 +93,7 @@ function InputField({
   };
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+      <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
         {label}
       </label>
       <input
@@ -131,7 +131,7 @@ function SectionLabel({ color, children }: { color: string; children: React.Reac
   return (
     <div className="flex items-center gap-2 mb-3">
       <span className={`w-1 h-4 rounded-full ${color}`} />
-      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{children}</span>
+      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600">{children}</span>
     </div>
   );
 }
@@ -184,7 +184,7 @@ function RowCard({
 
         {/* ── Deal Information ── */}
         <div>
-          <SectionLabel color="bg-slate-500">Deal Information</SectionLabel>
+          <SectionLabel color="bg-slate-500 ">Deal Information</SectionLabel>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             <InputField label="PO Ref No"    value={row.poRefNo}    onChange={(v) => onUpdate("poRefNo", v)}    placeholder="PO-2024-001" />
             <InputField label="PO Place Date" value={row.poPlaceDate} onChange={(v) => onUpdate("poPlaceDate", v)} type="date" />
@@ -225,9 +225,9 @@ function RowCard({
         <div>
           <SectionLabel color="bg-orange-500">Operating Expenses (TK)</SectionLabel>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <InputField label="Promo Commitment" value={row.promoCommitment} onChange={(v) => onUpdate("promoCommitment", Number(v))} type="number" placeholder="0.00" accent="orange" />
-            <InputField label="Promo Disti"      value={row.promoDisti}      onChange={(v) => onUpdate("promoDisti",      Number(v))} type="number" placeholder="0.00" accent="orange" />
-            <InputField label="AMC / Service"    value={row.amcService}      onChange={(v) => onUpdate("amcService",      Number(v))} type="number" placeholder="0.00" accent="orange" />
+            <InputField label="Promotional Commitment" value={row.promoCommitment} onChange={(v) => onUpdate("promoCommitment", Number(v))} type="number" placeholder="0.00" accent="orange" />
+            <InputField label="Promotional Disti"      value={row.promoDisti}      onChange={(v) => onUpdate("promoDisti",      Number(v))} type="number" placeholder="0.00" accent="orange" />
+            <InputField label="AMC / Manage Resource Service"    value={row.amcService}      onChange={(v) => onUpdate("amcService",      Number(v))} type="number" placeholder="0.00" accent="orange" />
             <InputField label="Installation"     value={row.installation}    onChange={(v) => onUpdate("installation",    Number(v))} type="number" placeholder="0.00" accent="orange" />
           </div>
         </div>
@@ -328,10 +328,7 @@ export default function CostingSheet() {
 
         {/* ── Page Header ── */}
         <div className="flex items-end justify-between">
-       
-  
-            <h1 className="text-3xl font-black text-slate-800 tracking-tight">Costing Sheet</h1>
-          
+            <h1 className="text-xl  text-slate-700 tracking-tight font-semibold">COSTING SHEET</h1>
           <span className="text-[10px] text-slate-400 font-medium">
             {rows.length} {rows.length === 1 ? "entry" : "entries"}
           </span>
