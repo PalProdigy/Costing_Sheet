@@ -341,6 +341,27 @@ function RowCard({
               placeholder="0.00"
               accent="teal"
             />
+            <CalcChip label="TAX (TK)" value={fmt(d.taxAmount)} variant="sky" />
+
+            <CalcChip label="VAT (TK)" value={fmt(d.vatAmount)} variant="sky" />
+
+            <CalcChip
+              label="Sale w/o VAT & AIT"
+              value={fmt(d.saleWithoutVatAit)}
+              variant="sky"
+            />
+            <CalcChip
+              label="AIT for Purchases"
+              value={fmt(d.aitForPurchases)}
+              variant="sky"
+            />
+
+            <CalcChip
+              label="Net Sale Value"
+              value={fmt(d.netSaleValue)}
+              variant="sky"
+            />
+
             <InputField
               label="BOM Reference"
               value={row.bom}
@@ -354,6 +375,11 @@ function RowCard({
               type="number"
               placeholder="0.00"
               accent="amber"
+            />
+            <CalcChip
+              label="Buy Value (TK)"
+              value={fmt(d.buyValueTaka)}
+              variant="sky"
             />
           </div>
         </div>
@@ -403,30 +429,8 @@ function RowCard({
         <div>
           <SectionLabel color="bg-sky-500">Calculated Results</SectionLabel>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-            <CalcChip
-              label="Buy Value (TK)"
-              value={fmt(d.buyValueTaka)}
-              variant="sky"
-            />
-            <CalcChip label="VAT (TK)" value={fmt(d.vatAmount)} variant="sky" />
-            <CalcChip label="TAX (TK)" value={fmt(d.taxAmount)} variant="sky" />
             <CalcChip label="AIT (TK)" value={fmt(d.aitAmount)} variant="sky" />
-            <CalcChip
-              label="Sale w/o VAT & AIT"
-              value={fmt(d.saleWithoutVatAit)}
-              variant="sky"
-            />
-            <CalcChip
-              label="AIT for Purchases"
-              value={fmt(d.aitForPurchases)}
-              variant="sky"
-            />
 
-            <CalcChip
-              label="Net Sale Value"
-              value={fmt(d.netSaleValue)}
-              variant="sky"
-            />
             <CalcChip
               label="Net Cost"
               value={fmt(d.netCost)}
