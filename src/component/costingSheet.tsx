@@ -175,11 +175,14 @@ function CalcChip({
   };
   return (
     <div className={` flex flex-col gap-1`}>
-      
       <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500  ">
         {label}
       </label>
-      <div className={`text-xs font-bold text-right tabular-nums rounded-lg border px-3 py-2 ${variants[variant]}`}>{value}</div>
+      <div
+        className={`text-xs font-bold text-right tabular-nums rounded-lg border px-3 py-2 ${variants[variant]}`}
+      >
+        {value}
+      </div>
     </div>
   );
 }
@@ -342,6 +345,25 @@ function RowCard({
               placeholder="0.00"
               accent="teal"
             />
+            <InputField
+              label="BOM Reference"
+              value={row.bom}
+              onChange={(v) => onUpdate("bom", v)}
+              placeholder="BOM ref"
+            />
+            <InputField
+              label="Buy Value (US$)"
+              value={row.buyValueUSD}
+              onChange={(v) => onUpdate("buyValueUSD", Number(v))}
+              type="number"
+              placeholder="0.00"
+              accent="amber"
+            />
+            <CalcChip
+              label="Buy Value (TK)"
+              value={fmt(d.buyValueTaka)}
+              variant="sky"
+            />
             <CalcChip label="TAX (TK)" value={fmt(d.taxAmount)} variant="sky" />
 
             <CalcChip label="VAT (TK)" value={fmt(d.vatAmount)} variant="sky" />
@@ -360,26 +382,6 @@ function RowCard({
             <CalcChip
               label="Net Sale Value"
               value={fmt(d.netSaleValue)}
-              variant="sky"
-            />
-
-            <InputField
-              label="BOM Reference"
-              value={row.bom}
-              onChange={(v) => onUpdate("bom", v)}
-              placeholder="BOM ref"
-            />
-            <InputField
-              label="Buy Value (US$)"
-              value={row.buyValueUSD}
-              onChange={(v) => onUpdate("buyValueUSD", Number(v))}
-              type="number"
-              placeholder="0.00"
-              accent="amber"
-            />
-            <CalcChip
-              label="Buy Value (TK)"
-              value={fmt(d.buyValueTaka)}
               variant="sky"
             />
           </div>
@@ -429,7 +431,7 @@ function RowCard({
         {/* ── Calculated Results ── */}
         <div>
           <SectionLabel color="bg-sky-500">Calculated Results</SectionLabel>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
             <CalcChip label="AIT (TK)" value={fmt(d.aitAmount)} variant="sky" />
 
             <CalcChip
@@ -588,8 +590,6 @@ export default function CostingSheet() {
               ))}
             </div>
           </div>
-
-          
         </div>
 
         {/* ── Summary Bar ── */}
