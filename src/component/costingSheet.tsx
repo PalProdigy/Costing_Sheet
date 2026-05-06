@@ -178,22 +178,20 @@ export default function CostingSheet() {
     `px-3 py-2.5 text-xs font-semibold text-white border border-slate-600 whitespace-nowrap text-center ${extra}`;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 p-4 md:p-6">
+    <div className="min-h-screen bg-white text-slate-800 pt-1">
       {/* ── Page title ── */}
       <div>
         
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-slate-800">Costing Sheet</h1>
-          <p className="text-slate-500 text-sm mt-0.5">
-            Top &amp; Bottom Line Calculation
-          </p>
+        <div className="mb-1">
+          <h1 className=" text-2xl font-bold text-slate-500 uppercase tracking-widest">Costing Sheet</h1>
+          
         </div>
       </div>
 
       {/* ── Parameters + Targets ── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-        <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
-          <h2 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-4 flex items-center gap-2">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+        <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-2">
+          <h2 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-blue-500 inline-block" />
             Parameters
           </h2>
@@ -231,8 +229,8 @@ export default function CostingSheet() {
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
-          <h2 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-4 flex items-center gap-2">
+        <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-2">
+          <h2 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
             Target
           </h2>
@@ -577,86 +575,7 @@ export default function CostingSheet() {
         </button>
       </div>
 
-      {/* Summary cards */}
-      <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {/* Top Line */}
-        <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
-          <div className="flex items-center gap-2 mb-4">
-            <span className="w-2.5 h-2.5 rounded-full bg-teal-500 inline-block" />
-            <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest">
-              Top Line — Revenue
-            </h3>
-          </div>
-          <div className="space-y-2.5">
-            <div className="flex justify-between items-center">
-              <span className="text-sm text-slate-500">Actual</span>
-              <span className="text-sm font-bold text-slate-800">
-                {fmt(totals.saleValue)} TK
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-sm text-slate-400">Target</span>
-              <span className="text-sm text-slate-600">
-                {fmt(params.targetTopLine)} TK
-              </span>
-            </div>
-            <div className="pt-2 border-t border-slate-100 flex justify-between items-center">
-              <span className="text-sm font-medium text-slate-500">
-                Variance
-              </span>
-              <span
-                className={`text-sm font-bold ${
-                  topLineVariance >= 0 ? "text-emerald-600" : "text-red-500"
-                }`}
-              >
-                {topLineVariance >= 0 ? "+" : ""}
-                {fmt(topLineVariance)} TK
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Line */}
-        <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
-          <div className="flex items-center gap-2 mb-4">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
-            <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest">
-              Bottom Line — Net Margin
-            </h3>
-          </div>
-          <div className="space-y-2.5">
-            <div className="flex justify-between items-center">
-              <span className="text-sm text-slate-500">Actual</span>
-              <span
-                className={`text-sm font-bold ${
-                  totals.netMargin < 0 ? "text-red-500" : "text-emerald-600"
-                }`}
-              >
-                {fmt(totals.netMargin)} TK
-              </span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-sm text-slate-400">Target</span>
-              <span className="text-sm text-slate-600">
-                {fmt(params.targetBottomLine)} TK
-              </span>
-            </div>
-            <div className="pt-2 border-t border-slate-100 flex justify-between items-center">
-              <span className="text-sm font-medium text-slate-500">
-                Variance
-              </span>
-              <span
-                className={`text-sm font-bold ${
-                  bottomLineVariance >= 0 ? "text-emerald-600" : "text-red-500"
-                }`}
-              >
-                {bottomLineVariance >= 0 ? "+" : ""}
-                {fmt(bottomLineVariance)} TK
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
+      
     </div>
   );
 }

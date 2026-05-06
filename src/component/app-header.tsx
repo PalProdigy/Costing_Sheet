@@ -9,7 +9,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-[linear-gradient(180deg,rgba(255,253,249,0.98),rgba(255,253,249,0.9))] px-4 backdrop-blur md:px-6">
-      <div className="flex h-auto py-1 items-center gap-3">
+      <div className="flex h-auto py-0 items-center gap-3">
         <div>
           <Image
             src="/brand/nhq-logo.png"
