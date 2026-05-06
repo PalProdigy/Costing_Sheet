@@ -277,46 +277,52 @@ function RowCard({
               placeholder="OEM-001"
             />
             <InputField
-              label="Invoice No"
-              value={row.invoiceNo}
-              onChange={(v) => onUpdate("invoiceNo", v)}
-              placeholder="INV-001"
-            />
-            <InputField
-              label="Type"
-              value={row.type}
-              onChange={(v) => onUpdate("type", v)}
-              placeholder="e.g. Hardware"
-            />
-            <InputField
               label="Distributor"
               value={row.disti}
               onChange={(v) => onUpdate("disti", v)}
               placeholder="Distributor"
             />
+
             <InputField
               label="Principle"
               value={row.principle}
               onChange={(v) => onUpdate("principle", v)}
               placeholder="Principle"
             />
+
             <InputField
               label="A/C Manager"
               value={row.acManager}
               onChange={(v) => onUpdate("acManager", v)}
               placeholder="Manager name"
             />
+
             <InputField
-              label="Client Name"
-              value={row.clientName}
-              onChange={(v) => onUpdate("clientName", v)}
-              placeholder="Client / Company"
+              label="Type"
+              value={row.type}
+              onChange={(v) => onUpdate("type", v)}
+              placeholder="e.g. Hardware"
             />
+
             <InputField
               label="Product"
               value={row.product}
               onChange={(v) => onUpdate("product", v)}
               placeholder="Product description"
+            />
+
+            <InputField
+              label="Invoice No"
+              value={row.invoiceNo}
+              onChange={(v) => onUpdate("invoiceNo", v)}
+              placeholder="INV-001"
+            />
+
+            <InputField
+              label="Client Name"
+              value={row.clientName}
+              onChange={(v) => onUpdate("clientName", v)}
+              placeholder="Client / Company"
             />
           </div>
         </div>
