@@ -411,8 +411,9 @@ function BomModal({
                       <td className="px-2 py-1.5">
                         <input
                           type="number"
-                          className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-right text-slate-800 outline-none transition-all focus:border-blue-300 focus:bg-white focus:ring-2 focus:ring-blue-100"
+                          className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-right text-slate-800 outline-none transition-all focus:border-blue-300 focus:bg-white focus:ring-2 focus:ring-blue-100 placeholder:text-slate-400"
                           value={item.unitPrice || ""}
+                          placeholder="0.00"
                           onChange={(e) => updateItem(item.sl, { unitPrice: Number(e.target.value) })}
                         />
                       </td>
