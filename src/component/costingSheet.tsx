@@ -767,23 +767,7 @@ export default function CostingSheet() {
               ))}
             </div>
           </div>
-          <div>
-            <div className="flex items-center gap-2 mb-3">
-              <span className="w-1 h-4 rounded-full bg-emerald-500" />
-              <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Targets (TK)</h2>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              {[
-                { label: "Top Line Target",    val: params.targetTopLine,    set: (v: number) => updateParam("targetTopLine", v) },
-                { label: "Bottom Line Target", val: params.targetBottomLine, set: (v: number) => updateParam("targetBottomLine", v) },
-              ].map(({ label, val, set }) => (
-                <div key={label}>
-                  <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">{label}</label>
-                  <input type="number" className={`${paramInput} focus:ring-emerald-400 focus:border-emerald-400`} value={val} onChange={(e) => set(Number(e.target.value))} />
-                </div>
-              ))}
-            </div>
-          </div>
+          
         </div>
 
         {/* Summary Bar */}
