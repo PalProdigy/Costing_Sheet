@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+:root {
+  --nhq-bg: #f5f0e7;
+  --nhq-surface: white;
+  --nhq-surface-alt: #f4eee4;
+  --nhq-surface-muted: #ece6da;
+  --nhq-line: #e5ddd0;
+  --nhq-line-strong: #d2c7b5;
+  --nhq-ink: #0f2643;
+  --nhq-mute: #667487;
+  --nhq-muted-blue: #8897aa;
+  --nhq-navy: #0f2d4e;
+  --nhq-navy-700: #163a61;
+  --nhq-navy-soft: #dde7f0;
+  --nhq-teal: #0b7a71;
+  --nhq-teal-soft: #ddf4ef;
+  --nhq-amber: #cb9634;
+  --nhq-amber-soft: #f8e5be;
+  --nhq-danger: #d1453d;
+  --nhq-danger-soft: #fde4de;
+  --nhq-success: #0d8a6d;
+  --nhq-success-soft: #dbf3ea;
+  --nhq-shadow: 0 24px 54px -38px rgba(18, 42, 69, 0.38);
+  --nhq-shadow-soft: 0 16px 32px -26px rgba(18, 42, 69, 0.22);
+}
+
+@theme inline {
+  --color-background: var(--nhq-bg);
+  --color-surface: var(--nhq-surface);
+  --color-surface-alt: var(--nhq-surface-alt);
+  --color-surface-muted: var(--nhq-surface-muted);
+  --color-line: var(--nhq-line);
+  --color-line-strong: var(--nhq-line-strong);
+  --color-ink: var(--nhq-ink);
+  --color-mute: var(--nhq-mute);
+  --color-muted-blue: var(--nhq-muted-blue);
+  --color-navy: var(--nhq-navy);
+  --color-navy-700: var(--nhq-navy-700);
+  --color-navy-soft: var(--nhq-navy-soft);
+  --color-teal: var(--nhq-teal);
+  --color-teal-soft: var(--nhq-teal-soft);
+  --color-amber: var(--nhq-amber);
+  --color-amber-soft: var(--nhq-amber-soft);
+  --color-danger: var(--nhq-danger);
+  --color-danger-soft: var(--nhq-danger-soft);
+  --color-success: var(--nhq-success);
+  --color-success-soft: var(--nhq-success-soft);
+  --font-sans: var(--font-nhq-sans);
+  --font-mono: var(--font-nhq-mono);
+}
+
+html,
+body {
+  min-height: 100%;
+  background: var(--nhq-bg);
+  color: var(--nhq-ink);
+}
+
+body {
+  font-family: var(--font-nhq-sans), sans-serif;
+  font-feature-settings: "cv11", "ss01", "case";
+  -webkit-font-smoothing: antialiased;
+  background-image:
+    radial-gradient(circle at top right, rgba(11, 122, 113, 0.09), transparent 24%),
+    radial-gradient(circle at bottom left, rgba(15, 45, 78, 0.08), transparent 30%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.48), rgba(255, 255, 255, 0));
+}
