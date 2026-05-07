@@ -369,7 +369,7 @@ function BomModal({
                 onClick={addItem}
                 className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-xs px-3.5 py-1.5 rounded-lg font-semibold transition-all shadow-sm"
               >
-                <span className="text-sm leading-none font-bold">+</span> Add New Row
+                <span className="text-sm leading-none font-bold">+</span> New Row
               </button>
             </div>
 
@@ -630,14 +630,14 @@ function RowCard({
   );
 }
 
-// ── Main Component ─────────────────────────────────────────────────────────────
+// Main Component 
 
 export default function CostingSheet() {
   const [params, setParams]     = useState<Params>(DEFAULT_PARAMS);
   const [rows, setRows]         = useState<Row[]>([emptyRow(1)]);
   const [nextId, setNextId]     = useState(2);
   const [isSaving, setIsSaving] = useState(false);
-  const [savedAt, setSavedAt]   = useState<string | null>(null);
+
 
   useEffect(() => {
     try {
@@ -665,23 +665,11 @@ export default function CostingSheet() {
     setRows((rs) => rs.filter((r) => r.id !== id));
   }
 
-  const allDerived = rows.map((r) => derive(r, params));
 
-  const totals = allDerived.reduce(
-    (acc, d, i) => ({
-      saleValue:    acc.saleValue    + rows[i].saleValue,
-      netSaleValue: acc.netSaleValue + d.netSaleValue,
-      netCost:      acc.netCost      + d.netCost,
-      netMargin:    acc.netMargin    + d.netMargin,
-    }),
-    { saleValue: 0, netSaleValue: 0, netCost: 0, netMargin: 0 },
-  );
 
-  const totalNetMarginPct = totals.netSaleValue !== 0
-    ? (totals.netMargin / totals.netSaleValue) * 100 : 0;
+ 
 
-  const topLineVariance    = totals.saleValue - params.targetTopLine;
-  const bottomLineVariance = totals.netMargin - params.targetBottomLine;
+ 
 
   async function handleSave() {
     setIsSaving(true);
@@ -692,7 +680,7 @@ export default function CostingSheet() {
         rows: rows.map((row) => ({ ...row, ...derive(row, params) })),
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ params }));
-      setSavedAt(new Date().toLocaleTimeString());
+      
       // ── Replace with API call when ready ─────────────────────────────────
       // await fetch("/api/costing-sheet", {
       //   method: "POST",
@@ -723,7 +711,7 @@ export default function CostingSheet() {
             Costing Sheet
           </h1>
           <div className="flex items-center gap-3">
-
+            
             <button
               onClick={handleSave} disabled={isSaving}
               className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 text-white text-sm px-5 py-2 rounded-xl font-semibold transition-all shadow-sm"
@@ -755,10 +743,10 @@ export default function CostingSheet() {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               {[
-                { label: "Tax / Income Tax (%)", val: params.taxRate * 100, set: (v: number) => updateParam("taxRate", v / 100) },
-                { label: "AIT (%)",               val: params.aitRate * 100, set: (v: number) => updateParam("aitRate", v / 100) },
-                { label: "VAT (%)",               val: params.vatRate * 100, set: (v: number) => updateParam("vatRate", v / 100) },
-                { label: "USD → TK",              val: params.usdToTk,       set: (v: number) => updateParam("usdToTk", v) },
+                { label: "Tax / Income Tax (%)", val: params.taxRate * 100, set: (v: number) => updateParam("taxRate", (isNaN(v) ? 0 : v) / 100) },
+                { label: "AIT (%)",               val: params.aitRate * 100, set: (v: number) => updateParam("aitRate", (isNaN(v) ? 0 : v) / 100) },
+                { label: "VAT (%)",               val: params.vatRate * 100, set: (v: number) => updateParam("vatRate", (isNaN(v) ? 0 : v) / 100) },
+                { label: "USD → TK",              val: params.usdToTk,       set: (v: number) => updateParam("usdToTk", isNaN(v) ? 0 : v) },
               ].map(({ label, val, set }) => (
                 <div key={label}>
                   <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">{label}</label>
@@ -770,7 +758,8 @@ export default function CostingSheet() {
           
         </div>
 
-       
+     
+     
 
         {/* Row Cards */}
         <div className="space-y-4">
@@ -793,7 +782,12 @@ export default function CostingSheet() {
             <span className="text-base leading-none font-bold">+</span>
             New Row
           </button>
-          
+          <button
+            onClick={handleSave} disabled={isSaving}
+            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 text-white text-sm px-5 py-2.5 rounded-xl font-semibold transition-all shadow-sm"
+          >
+            {isSaving ? "Saving…" : "Save"}
+          </button>
         </div>
 
       </div>
