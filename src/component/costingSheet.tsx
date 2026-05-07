@@ -281,20 +281,20 @@ function BomModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div className="bg-slate-50 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
 
         {/* Modal header */}
-        <div className="flex items-center justify-between px-5 py-3 bg-slate-800 shrink-0">
+        <div className="flex items-center justify-between px-5 py-2 bg-slate-800 shrink-0">
           <div className="flex items-center gap-3">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="w-5 h-5 text-white/70">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z" />
               <path d="M14 2v6h6M9 13h6M9 17h4" />
             </svg>
             <div>
-              <h2 className="text-sm font-bold text-white">Bill of Materials</h2>
+              <h2 className="text-sm font-bold text-white">Bill of Materials (BOM)</h2>
               {fileName && <p className="text-[10px] text-white/50 truncate max-w-xs">{fileName}</p>}
             </div>
           </div>
@@ -324,7 +324,7 @@ function BomModal({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto px-5 py-3 space-y-2">
 
           {parseError && (
             <div className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2.5">
@@ -336,7 +336,7 @@ function BomModal({
           )}
 
           {/* BOM Details */}
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-3 py-2">
             <SectionLabel color="bg-blue-500">BOM Details</SectionLabel>
             <div className="grid grid-cols-2 gap-3">
               <InputField
