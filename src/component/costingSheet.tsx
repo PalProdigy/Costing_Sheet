@@ -128,12 +128,12 @@ function InputField({
   };
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500">{label}</label>
+      <label className="text-[10px] font-bold uppercase tracking-widest text-slate-600">{label}</label>
       <input
         type={type} placeholder={placeholder}
         value={value === 0 && type === "number" ? "" : value}
         onChange={(e) => onChange(e.target.value)}
-        className={`w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none transition-all focus:ring-2 ${ring[accent] ?? ring.blue} placeholder:text-slate-300`}
+        className={`w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none transition-all focus:ring-2 ${ring[accent] ?? ring.blue} placeholder:text-slate-400`}
       />
     </div>
   );
@@ -164,7 +164,7 @@ function SectionLabel({ color, children }: { color: string; children: React.Reac
   return (
     <div className="flex items-center gap-2 mb-3">
       <span className={`w-1 h-4 rounded-full ${color}`} />
-      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600">{children}</span>
+      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-800">{children}</span>
     </div>
   );
 }
@@ -357,11 +357,11 @@ function BomModal({
           </div>
 
           {/* BOM Items */}
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
-            <div className="flex items-center justify-between mb-4">
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-3 py-2">
+            <div className="flex items-center justify-between mb-1">
               <div className="flex items-center gap-2">
                 <span className="w-1 h-4 rounded-full bg-teal-500" />
-                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-700">
                   Items ({items.length})
                 </span>
               </div>
@@ -391,10 +391,10 @@ function BomModal({
                       key={item.sl}
                       className={`border-b border-slate-100 transition-colors ${idx % 2 === 0 ? "bg-white" : "bg-slate-50"} hover:bg-blue-50/40`}
                     >
-                      <td className="px-3 py-2 text-slate-400 font-medium text-center">{idx + 1}</td>
+                      <td className="px-3 py-2 text-slate-600 font-medium text-center">{idx + 1}</td>
                       <td className="px-2 py-1.5">
                         <input
-                          className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-slate-800 outline-none transition-all focus:border-blue-300 focus:bg-white focus:ring-2 focus:ring-blue-100 placeholder:text-slate-300"
+                          className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-slate-800 outline-none transition-all focus:border-blue-300 focus:bg-white focus:ring-2 focus:ring-blue-100 placeholder:text-slate-400"
                           value={item.description}
                           placeholder="Item description"
                           onChange={(e) => updateItem(item.sl, { description: e.target.value })}
@@ -416,13 +416,14 @@ function BomModal({
                           onChange={(e) => updateItem(item.sl, { unitPrice: Number(e.target.value) })}
                         />
                       </td>
-                      <td className="px-3 py-2 text-right font-semibold text-teal-700 tabular-nums">
+                      <td className="px-3 py-2 text-right font-semibold text-teal-700 tabular-nums border border-transparent">
                         {fmt(item.totalPrice)}
                       </td>
                       <td className="px-2 py-2 text-center">
                         <button
                           onClick={() => removeItem(item.sl)}
                           disabled={items.length === 1}
+                          
                           className="w-5 h-5 rounded-full text-slate-300 hover:bg-red-500 hover:text-white disabled:opacity-25 disabled:cursor-not-allowed transition-all text-[10px] font-bold flex items-center justify-center mx-auto"
                         >✕</button>
                       </td>
@@ -446,7 +447,7 @@ function BomModal({
         </div>
 
         {/* Modal footer */}
-        <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200 bg-white shrink-0">
+        <div className="flex items-center justify-between px-5 py-1.5 border-t border-slate-200 bg-white shrink-0">
           <div className="text-xs text-slate-500">
             {items.length} item{items.length !== 1 ? "s" : ""} · Total:{" "}
             <span className="font-semibold text-slate-700">{fmt(grandTotal)} TK</span>
