@@ -713,7 +713,7 @@ export default function CostingSheet() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
-      <div className="max-w-7xl mx-auto px-4 py-3 space-y-4">
+      <div className="max-w-7xl mx-auto px-4 py-3 space-y-2">
 
         {/* Page Header */}
         <div className="flex items-center justify-between">
@@ -721,9 +721,7 @@ export default function CostingSheet() {
             Costing Sheet
           </h1>
           <div className="flex items-center gap-3">
-            {savedAt && (
-              <span className="text-[11px] text-slate-400">Saved at {savedAt}</span>
-            )}
+
             <button
               onClick={handleSave} disabled={isSaving}
               className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 text-white text-sm px-5 py-2 rounded-xl font-semibold transition-all shadow-sm"
@@ -770,32 +768,7 @@ export default function CostingSheet() {
           
         </div>
 
-        {/* Summary Bar */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {[
-            {
-              label: "Total Sale Value", value: fmt(totals.saleValue),
-              sub: params.targetTopLine > 0 ? `${topLineVariance >= 0 ? "+" : ""}${fmt(topLineVariance)} vs target` : null,
-              color: "border-teal-200 bg-teal-50 text-teal-700",
-              subColor: topLineVariance >= 0 ? "text-emerald-600" : "text-red-500",
-            },
-            { label: "Net Sale Value", value: fmt(totals.netSaleValue), sub: null, color: "border-sky-200 bg-sky-50 text-sky-700", subColor: "" },
-            { label: "Total Net Cost", value: fmt(totals.netCost), sub: null, color: "border-orange-200 bg-orange-50 text-orange-700", subColor: "" },
-            {
-              label: "Net Margin",
-              value: `${fmt(totals.netMargin)} (${fmt(totalNetMarginPct)}%)`,
-              sub: params.targetBottomLine > 0 ? `${bottomLineVariance >= 0 ? "+" : ""}${fmt(bottomLineVariance)} vs target` : null,
-              color: totals.netMargin < 0 ? "border-red-200 bg-red-50 text-red-600" : "border-emerald-200 bg-emerald-50 text-emerald-700",
-              subColor: bottomLineVariance >= 0 ? "text-emerald-600" : "text-red-500",
-            },
-          ].map(({ label, value, sub, color, subColor }) => (
-            <div key={label} className={`rounded-xl border px-4 py-3 ${color}`}>
-              <div className="text-[9px] font-bold uppercase tracking-widest opacity-60 mb-1">{label}</div>
-              <div className="text-sm font-black tabular-nums">{value}</div>
-              {sub && <div className={`text-[10px] font-semibold mt-0.5 ${subColor}`}>{sub}</div>}
-            </div>
-          ))}
-        </div>
+       
 
         {/* Row Cards */}
         <div className="space-y-4">
@@ -818,12 +791,7 @@ export default function CostingSheet() {
             <span className="text-base leading-none font-bold">+</span>
             New Row
           </button>
-          <button
-            onClick={handleSave} disabled={isSaving}
-            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 text-white text-sm px-5 py-2.5 rounded-xl font-semibold transition-all shadow-sm"
-          >
-            {isSaving ? "Saving…" : "Save"}
-          </button>
+          
         </div>
 
       </div>
