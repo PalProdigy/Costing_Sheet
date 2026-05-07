@@ -641,12 +641,8 @@ export default function CostingSheet() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
-      const { params: p, rows: r, nextId: n } = JSON.parse(raw) as {
-        params: Params; rows: Row[]; nextId: number;
-      };
+      const { params: p } = JSON.parse(raw) as { params: Params };
       if (p) setParams(p);
-      if (r?.length) setRows(r.map((row) => ({ ...emptyRow(row.id), ...row })));
-      if (n) setNextId(n);
     } catch { /* ignore */ }
   }, []);
 
@@ -693,7 +689,7 @@ export default function CostingSheet() {
         parameters: params,
         rows: rows.map((row) => ({ ...row, ...derive(row, params) })),
       };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ params, rows, nextId }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ params }));
       setSavedAt(new Date().toLocaleTimeString());
       // ── Replace with API call when ready ─────────────────────────────────
       // await fetch("/api/costing-sheet", {
@@ -703,6 +699,8 @@ export default function CostingSheet() {
       // });
       // ─────────────────────────────────────────────────────────────────────
       console.log("Payload ready for DB:", payload);
+      setRows([emptyRow(1)]);
+      setNextId(2);
     } catch (err) {
       console.error("Save error:", err);
     } finally {
