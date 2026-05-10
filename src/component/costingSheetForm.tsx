@@ -545,7 +545,19 @@ function RowCard({
               <InputField label="Distributor"   value={row.disti}      onChange={(v) => onUpdate("disti", v)}      placeholder="Distributor" />
               <InputField label="Principle"     value={row.principle}  onChange={(v) => onUpdate("principle", v)}  placeholder="Principle" />
               <InputField label="A/C Manager"   value={row.acManager}  onChange={(v) => onUpdate("acManager", v)}  placeholder="Manager name" />
-              <InputField label="Type"          value={row.type}       onChange={(v) => onUpdate("type", v)}       placeholder="e.g. Hardware" />
+              <div className="flex flex-col gap-1">
+                <label className="text-[10px] font-bold uppercase tracking-widest text-slate-600">Type</label>
+                <select
+                  value={row.type}
+                  onChange={(e) => onUpdate("type", e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none transition-all focus:ring-2 focus:border-blue-400 focus:ring-blue-100 cursor-pointer"
+                >
+                  <option value="">Select type…</option>
+                  <option value="License">License</option>
+                  <option value="Service">Service</option>
+                  <option value="Hardware">Hardware</option>
+                </select>
+              </div>
               <InputField label="Product"       value={row.product}    onChange={(v) => onUpdate("product", v)}    placeholder="Product description" />
               <InputField label="Invoice No"    value={row.invoiceNo}  onChange={(v) => onUpdate("invoiceNo", v)}  placeholder="INV-001" />
               <InputField label="Client Name"   value={row.clientName} onChange={(v) => onUpdate("clientName", v)} placeholder="Client / Company" />
