@@ -381,8 +381,8 @@ function BomModal({
                     <th className="px-3 py-2.5 text-center font-semibold w-10">#</th>
                     <th className="px-3 py-2.5 text-left font-semibold">Description</th>
                     <th className="px-3 py-2.5 text-right font-semibold w-20">Qty</th>
-                    <th className="px-3 py-2.5 text-right font-semibold w-32">Unit Price (TK)</th>
-                    <th className="px-3 py-2.5 text-right font-semibold w-32">Total Price (TK)</th>
+                    <th className="px-3 py-2.5 text-right font-semibold w-32">Unit Price (USD)</th>
+                    <th className="px-3 py-2.5 text-right font-semibold w-32">Total Price (USD)</th>
                     <th className="px-3 py-2.5 w-8" />
                   </tr>
                 </thead>
@@ -452,7 +452,7 @@ function BomModal({
         <div className="flex items-center justify-between px-5 py-1.5 border-t border-slate-200 bg-white shrink-0">
           <div className="text-xs text-slate-500">
             {items.length} item{items.length !== 1 ? "s" : ""} · Total:{" "}
-            <span className="font-semibold text-slate-700">{fmt(grandTotal)} TK</span>
+            <span className="font-semibold text-slate-700">{fmt(grandTotal)} USD</span>
           </div>
           <div className="flex gap-3">
             <button
@@ -502,6 +502,7 @@ function RowCard({
             onUpdate("bomItems", items);
             onUpdate("bomOemName", oemName);
             onUpdate("bomSolutionName", solutionName);
+            onUpdate("buyValueUSD", bomTotal(items));
             setBomOpen(false);
           }}
           onClose={() => setBomOpen(false)}
@@ -600,7 +601,7 @@ function RowCard({
                     {row.bomOemName && row.bomSolutionName && " · "}
                     {row.bomSolutionName && <span>{row.bomSolutionName}</span>}
                     {(row.bomOemName || row.bomSolutionName) && " · "}
-                    Total: {fmt(bomTotal(row.bomItems))} TK
+                    Total: {fmt(bomTotal(row.bomItems))} USD
                   </p>
                 )}
               </div>
