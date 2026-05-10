@@ -67,7 +67,7 @@ function derive(row: Row, p: Params): Derived {
   const vatAmount = row.saleValue * p.vatRate;
   const taxAmount = row.saleValue * p.taxRate;
   const aitAmount = row.saleValue * p.aitRate;
-  const saleWithoutAllTax = row.saleValue - vatAmount - taxAmount - aitAmount;
+  const saleWithoutAllTax = row.saleValue - vatAmount  - aitAmount;
   const aitForPurchases = buyValueTaka * p.aitRate;
   const netSaleValue = saleWithoutAllTax - aitForPurchases;
   const netCost =
@@ -944,7 +944,7 @@ function RowCard({
             <SectionLabel color="bg-emerald-500">Profitability</SectionLabel>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
               <CalcChip
-                label="Sale w/o VAT, Tax & AIT"
+                label="Sale w/o VAT & AIT"
                 value={fmt(d.saleWithoutAllTax)}
                 variant="sky"
               />
