@@ -69,7 +69,7 @@ function derive(row: Row, p: Params): Derived {
   const aitAmount = row.saleValue * p.aitRate;
   const saleWithoutAllTax = row.saleValue - vatAmount  - aitAmount;
   const aitForPurchases = buyValueTaka * p.aitRate;
-  const netSaleValue = saleWithoutAllTax - aitForPurchases;
+  const netSaleValue = saleWithoutAllTax - taxAmount;
   const netCost =
     buyValueTaka +
     row.promoCommitment +
