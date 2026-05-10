@@ -956,12 +956,12 @@ function RowCard({
               <CalcChip
                 label="Net Margin (TK)"
                 value={fmt(d.netMargin)}
-                variant={d.netMargin < 0 ? "red" : "emerald"}
+                variant={d.netMargin <= 0 ? "red" : "emerald"}
               />
               <CalcChip
                 label="Net Margin %"
                 value={`${fmt(d.netMarginPct)}%`}
-                variant={d.netMarginPct < 0 ? "red" : "emerald"}
+                variant={d.netMarginPct <= 0 ? "red" : "emerald"}
               />
              
             </div>
