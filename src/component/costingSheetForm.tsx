@@ -872,7 +872,7 @@ function RowCard({
               <CalcChip
                 label="Buy Value (TK)"
                 value={fmt(d.buyValueTaka)}
-                variant="sky"
+                variant="amber"
               />
               <CalcChip
                 label="VAT (TK)"
@@ -888,7 +888,7 @@ function RowCard({
               <CalcChip
                 label="AIT for Purchases (TK)"
                 value={fmt(d.aitForPurchases)}
-                variant="sky"
+                variant="amber"
               />
               <CalcChip
                 label="Net Sale Value"
@@ -942,7 +942,7 @@ function RowCard({
           {/* Profitability */}
           <div>
             <SectionLabel color="bg-emerald-500">Profitability</SectionLabel>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
               <CalcChip
                 label="Sale w/o VAT & AIT"
                 value={fmt(d.saleWithoutAllTax)}
@@ -963,11 +963,7 @@ function RowCard({
                 value={`${fmt(d.netMarginPct)}%`}
                 variant={d.netMarginPct < 0 ? "red" : "emerald"}
               />
-              <CalcChip
-                label="Net Sale Value"
-                value={fmt(d.netSaleValue)}
-                variant="sky"
-              />
+             
             </div>
           </div>
         </div>
