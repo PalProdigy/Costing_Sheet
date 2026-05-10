@@ -725,7 +725,7 @@ function RowCard({
           </div>
         </div>
 
-        <div className="p-5 space-y-5">
+        <div className="px-5 py-3 space-y-5">
           {/* Deal Information */}
           <div>
             <SectionLabel color="bg-slate-500">Deal Information</SectionLabel>
@@ -1054,13 +1054,20 @@ export default function CostingSheet() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
-      <div className="max-w-7xl mx-auto px-4 py-3 space-y-2">
+      <div className="max-w-7xl mx-auto px-4 py-2 space-y-2">
         {/* Page Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
+            
+            
+            <h1 className="text-xl font-semibold text-slate-700 tracking-tight uppercase">
+              Costing Sheet
+            </h1>
+          </div>
+          <div className="flex items-center gap-3">
             <Link
               href="/costing_sheet"
-              className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-700 transition-colors font-medium"
+              className="flex items-center gap-1.5 hover:gap-3 duration-200 text-sm text-slate-400 hover:text-slate-700 transition-colors font-medium"
             >
               <svg
                 viewBox="0 0 20 20"
@@ -1073,14 +1080,8 @@ export default function CostingSheet() {
                   clipRule="evenodd"
                 />
               </svg>
-              Dashboard
+              Back To Dashboard
             </Link>
-            <span className="text-slate-200 text-sm">·</span>
-            <h1 className="text-xl font-semibold text-slate-700 tracking-tight uppercase">
-              Costing Sheet
-            </h1>
-          </div>
-          <div className="flex items-center gap-3">
             <button
               onClick={handleSave}
               disabled={isSaving}
@@ -1109,7 +1110,7 @@ export default function CostingSheet() {
         </div>
 
         {/* Parameters + Targets */}
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-5 py-4 space-y-4">
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-5 py-3 space-y-4">
           <div>
             <div className="flex items-center gap-2 mb-3">
               <span className="w-1 h-4 rounded-full bg-blue-500" />
