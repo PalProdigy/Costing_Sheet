@@ -886,12 +886,18 @@ function RowCard({
               />
 
               <CalcChip
+                label="Sale w/o VAT & AIT"
+                value={fmt(d.saleWithoutAllTax)}
+                variant="sky"
+              />
+
+              <CalcChip
                 label="AIT for Purchases (TK)"
                 value={fmt(d.aitForPurchases)}
                 variant="amber"
               />
               <CalcChip
-                label="Net Sale Value"
+                label="Net Sale Value (TK)"
                 value={fmt(d.netSaleValue)}
                 variant="sky"
               />
@@ -942,12 +948,8 @@ function RowCard({
           {/* Profitability */}
           <div>
             <SectionLabel color="bg-emerald-500">Profitability</SectionLabel>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-              <CalcChip
-                label="Sale w/o VAT & AIT"
-                value={fmt(d.saleWithoutAllTax)}
-                variant="sky"
-              />
+            <div className="grid grid-cols-2 sm:grid-cols-3  gap-3">
+              
               <CalcChip
                 label="Net Cost (TK)"
                 value={fmt(d.netCost)}
