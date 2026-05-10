@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import * as XLSX from "xlsx";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -674,21 +675,25 @@ export default function CostingSheet() {
   async function handleSave() {
     setIsSaving(true);
     try {
-      const payload = {
-        savedAt: new Date().toISOString(),
-        parameters: params,
-        rows: rows.map((row) => ({ ...row, ...derive(row, params) })),
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ params }));
-      
-      // ── Replace with API call when ready ─────────────────────────────────
-      // await fetch("/api/costing-sheet", {
-      //   method: "POST",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify(payload),
-      // });
-      // ─────────────────────────────────────────────────────────────────────
-      console.log("Payload ready for DB:", payload);
+      const existing = (() => {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") as { params?: Params; entries?: unknown[] }; }
+        catch { return {} as { params?: Params; entries?: unknown[] }; }
+      })();
+
+      const prevEntries = Array.isArray(existing.entries) ? existing.entries : [];
+      const now = Date.now();
+      const newEntries = rows.map((row, i) => ({
+        ...row,
+        id: now + i,
+        ...derive(row, params),
+        savedAt: new Date(now).toISOString(),
+      }));
+
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ params, entries: [...prevEntries, ...newEntries] }),
+      );
+
       setRows([emptyRow(1)]);
       setNextId(2);
     } catch (err) {
@@ -707,9 +712,21 @@ export default function CostingSheet() {
 
         {/* Page Header */}
         <div className="flex items-center justify-between">
-          <h1 className="text-xl font-semibold text-slate-700 tracking-tight uppercase">
-            Costing Sheet
-          </h1>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/costing_sheet"
+              className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-700 transition-colors font-medium"
+            >
+              <svg viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5">
+                <path fillRule="evenodd" d="M11.78 5.22a.75.75 0 0 1 0 1.06L8.06 10l3.72 3.72a.75.75 0 1 1-1.06 1.06l-4.25-4.25a.75.75 0 0 1 0-1.06l4.25-4.25a.75.75 0 0 1 1.06 0Z" clipRule="evenodd" />
+              </svg>
+              Dashboard
+            </Link>
+            <span className="text-slate-200 text-sm">·</span>
+            <h1 className="text-xl font-semibold text-slate-700 tracking-tight uppercase">
+              Costing Sheet
+            </h1>
+          </div>
           <div className="flex items-center gap-3">
             
             <button
