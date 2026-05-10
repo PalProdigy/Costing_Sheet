@@ -606,7 +606,7 @@ function RowCard({
                 )}
               </div>
 
-              <InputField label="Buy Value (US$)" value={row.buyValueUSD} onChange={(v) => onUpdate("buyValueUSD", Number(v))} type="number" placeholder="0.00" accent="amber" />
+              <CalcChip label="Buy Value (US$)" value={fmt(row.buyValueUSD)} variant="amber" />
               <CalcChip label="Buy Value (TK)"         value={fmt(d.buyValueTaka)}   variant="sky" />
               <CalcChip label="VAT (TK)"               value={fmt(d.vatAmount)}       variant="sky" />
               <CalcChip label="Tax / Income Tax (TK)"  value={fmt(d.taxAmount)}       variant="sky" />
