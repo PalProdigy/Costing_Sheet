@@ -1067,12 +1067,12 @@ export default function CostingSheet() {
           <div className="flex items-center gap-3">
             <Link
               href="/costing_sheet"
-              className="flex items-center gap-1.5 hover:gap-3 duration-200 text-sm text-slate-400 hover:text-slate-700 transition-colors font-medium"
+              className="group flex items-center gap-2 border border-slate-200 hover:border-slate-300 bg-[#1D293D] hover:bg-slate-700 text-slate-50 hover:text-slate-100 text-sm font-semibold px-4 py-2 rounded-xl transition-all shadow-sm"
             >
               <svg
                 viewBox="0 0 20 20"
                 fill="currentColor"
-                className="w-3.5 h-3.5"
+                className="w-3.5 h-3.5 transition-transform duration-200 group-hover:-translate-x-0.5"
               >
                 <path
                   fillRule="evenodd"
