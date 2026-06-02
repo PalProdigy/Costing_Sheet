@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import * as XLSX from "xlsx";
+import { apiSaveEntry, type EntryPayload } from "@/src/lib/api";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -981,6 +982,7 @@ export default function CostingSheet() {
   const [rows, setRows] = useState<Row[]>([emptyRow(1)]);
   const [nextId, setNextId] = useState(2);
   const [isSaving, setIsSaving] = useState(false);
+  const [toast, setToast] = useState<{ type: "success" | "error"; msg: string } | null>(null);
 
   useEffect(() => {
     try {
@@ -1012,38 +1014,61 @@ export default function CostingSheet() {
 
   async function handleSave() {
     setIsSaving(true);
+    setToast(null);
     try {
+      const now = Date.now();
+      const newEntries: EntryPayload[] = rows.map((row, i) => ({
+        id: now + i,
+        savedAt: new Date(now + i).toISOString(),
+        poRefNo: row.poRefNo,
+        poPlaceDate: row.poPlaceDate,
+        oemRefNo: row.oemRefNo,
+        disti: row.disti,
+        principle: row.principle,
+        acManager: row.acManager,
+        type: row.type,
+        product: row.product,
+        invoiceNo: row.invoiceNo,
+        clientName: row.clientName,
+        saleValue: row.saleValue,
+        bomOemName: row.BOQOemName,
+        bomSolutionName: row.BOQSolutionName,
+        bomItems: row.BOQItems,
+        buyValueUSD: row.buyValueUSD,
+        promoCommitment: row.promoCommitment,
+        promoDisti: row.promoDisti,
+        amcService: row.amcService,
+        installation: row.installation,
+        ...derive(row, params),
+      }));
+
+      console.log("Saving entries:", newEntries);
+      // Send each entry to the backend
+      await Promise.all(newEntries.map((entry) => apiSaveEntry(entry)));
+
+      // Keep localStorage in sync as a cache
       const existing = (() => {
         try {
           return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") as {
             params?: Params;
-            entries?: unknown[];
+            entries?: EntryPayload[];
           };
         } catch {
-          return {} as { params?: Params; entries?: unknown[] };
+          return {} as { params?: Params; entries?: EntryPayload[] };
         }
       })();
-
-      const prevEntries = Array.isArray(existing.entries)
-        ? existing.entries
-        : [];
-      const now = Date.now();
-      const newEntries = rows.map((row, i) => ({
-        ...row,
-        id: now + i,
-        ...derive(row, params),
-        savedAt: new Date(now).toISOString(),
-      }));
-
+      const prevEntries = Array.isArray(existing.entries) ? existing.entries : [];
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({ params, entries: [...prevEntries, ...newEntries] }),
       );
 
+      setToast({ type: "success", msg: `${newEntries.length} entr${newEntries.length === 1 ? "y" : "ies"} saved successfully.` });
       setRows([emptyRow(1)]);
       setNextId(2);
     } catch (err) {
       console.error("Save error:", err);
+      setToast({ type: "error", msg: err instanceof Error ? err.message : "Failed to save. Check that the backend is running." });
     } finally {
       setIsSaving(false);
     }
@@ -1108,6 +1133,25 @@ export default function CostingSheet() {
             </button>
           </div>
         </div>
+
+        {/* Toast notification */}
+        {toast && (
+          <div
+            className={`flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-medium border ${
+              toast.type === "success"
+                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                : "bg-red-50 border-red-200 text-red-800"
+            }`}
+          >
+            <span>{toast.msg}</span>
+            <button
+              onClick={() => setToast(null)}
+              className="shrink-0 text-lg leading-none opacity-50 hover:opacity-100 transition-opacity"
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
         {/* Parameters + Targets */}
         <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-5 py-3 space-y-4">

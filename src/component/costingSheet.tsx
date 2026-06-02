@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { apiGetEntries, apiDeleteEntry } from "@/src/lib/api";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -171,15 +172,42 @@ function EmptyState() {
 export default function CostingSheetDashboard() {
   const [data, setData]           = useState<StoredData | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) setData(JSON.parse(raw) as StoredData);
-    } catch { /* ignore */ }
+    async function loadEntries() {
+      try {
+        const entries = await apiGetEntries();
+        // Fetch params from localStorage (they are only stored locally)
+        const localRaw = (() => {
+          try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") as StoredData; }
+          catch { return null; }
+        })();
+        const params = localRaw?.params ?? {
+          taxRate: 0.05, aitRate: 0.03, vatRate: 0.1,
+          usdToTk: 135, targetTopLine: 0, targetBottomLine: 0,
+        };
+        setData({ params, entries });
+        // Sync backend data into localStorage
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ params, entries }));
+      } catch {
+        // Backend unavailable — fall back to localStorage
+        setLoadError("Could not reach backend. Showing locally cached data.");
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) setData(JSON.parse(raw) as StoredData);
+        } catch { /* ignore */ }
+      }
+    }
+    loadEntries();
   }, []);
 
-  function deleteEntry(id: number) {
+  async function deleteEntry(id: number) {
+    try {
+      await apiDeleteEntry(id);
+    } catch {
+      // If backend delete fails, still remove locally
+    }
     setData((prev) => {
       if (!prev) return prev;
       const updated: StoredData = { ...prev, entries: prev.entries.filter((e) => e.id !== id) };
@@ -224,6 +252,19 @@ export default function CostingSheetDashboard() {
             New Entry
           </Link>
         </div>
+
+        {/* Backend error banner */}
+        {loadError && (
+          <div className="flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-medium border bg-amber-50 border-amber-200 text-amber-800">
+            <span>{loadError}</span>
+            <button
+              onClick={() => setLoadError(null)}
+              className="shrink-0 text-lg leading-none opacity-50 hover:opacity-100 transition-opacity"
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
         {/* KPI Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">

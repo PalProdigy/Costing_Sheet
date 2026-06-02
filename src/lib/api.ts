@@ -1,0 +1,69 @@
+const BACKEND = "/backend";
+
+export interface BomItem {
+  sl: number;
+  description: string;
+  qty: number;
+  unitPrice: number;
+  totalPrice: number;
+}
+
+export interface EntryPayload {
+  id: number;
+  savedAt: string;
+  poRefNo: string;
+  poPlaceDate: string;
+  oemRefNo: string;
+  disti: string;
+  principle: string;
+  acManager: string;
+  type: string;
+  product: string;
+  invoiceNo: string;
+  clientName: string;
+  saleValue: number;
+  bomOemName: string;
+  bomSolutionName: string;
+  bomItems: BomItem[];
+  buyValueUSD: number;
+  promoCommitment: number;
+  promoDisti: number;
+  amcService: number;
+  installation: number;
+  buyValueTaka: number;
+  vatAmount: number;
+  taxAmount: number;
+  aitAmount: number;
+  saleWithoutAllTax: number;
+  aitForPurchases: number;
+  netSaleValue: number;
+  netCost: number;
+  netMargin: number;
+  netMarginPct: number;
+}
+
+export async function apiGetEntries(): Promise<EntryPayload[]> {
+  const res = await fetch(`${BACKEND}/entries`);
+  if (!res.ok) throw new Error(`GET /entries failed: ${res.status}`);
+  return res.json() as Promise<EntryPayload[]>;
+}
+
+export async function apiSaveEntry(entry: EntryPayload): Promise<EntryPayload> {
+  const res = await fetch(`${BACKEND}/entries`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(entry),
+  });
+  if (!res.ok) {
+    const text = await res.text(); // grab the body
+    throw new Error(`POST /entries failed: ${res.status} — ${text}`);
+  }
+  return res.json() as Promise<EntryPayload>;
+}
+
+export async function apiDeleteEntry(id: number): Promise<void> {
+  const res = await fetch(`${BACKEND}/entries/${id}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) throw new Error(`DELETE /entries/${id} failed: ${res.status}`);
+}
