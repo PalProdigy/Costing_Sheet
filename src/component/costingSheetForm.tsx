@@ -68,7 +68,7 @@ function derive(row: Row, p: Params): Derived {
   const vatAmount = row.saleValue * p.vatRate;
   const taxAmount = row.saleValue * p.taxRate;
   const aitAmount = row.saleValue * p.aitRate;
-  const saleWithoutAllTax = row.saleValue - vatAmount  - aitAmount;
+  const saleWithoutAllTax = row.saleValue - vatAmount - aitAmount;
   const aitForPurchases = buyValueTaka * p.aitRate;
   const netSaleValue = saleWithoutAllTax - taxAmount;
   const netCost =
@@ -950,7 +950,6 @@ function RowCard({
           <div>
             <SectionLabel color="bg-emerald-500">Profitability</SectionLabel>
             <div className="grid grid-cols-2 sm:grid-cols-3  gap-3">
-              
               <CalcChip
                 label="Net Cost (TK)"
                 value={fmt(d.netCost)}
@@ -966,13 +965,47 @@ function RowCard({
                 value={`${fmt(d.netMarginPct)}%`}
                 variant={d.netMarginPct <= 0 ? "red" : "emerald"}
               />
-             
             </div>
           </div>
         </div>
       </div>
     </>
   );
+}
+
+// ── Exchange rate helpers ──────────────────────────────────────────────────────
+
+async function getUsdToBdt(): Promise<{ rate: number; date: string }> {
+  const primary =
+    "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json";
+  const fallback =
+    "https://latest.currency-api.pages.dev/v1/currencies/usd.min.json";
+  try {
+    const res = await fetch(primary);
+    if (!res.ok) throw new Error("primary failed");
+    const data = await res.json();
+    return { rate: data.usd.bdt as number, date: data.date as string };
+  } catch {
+    const res = await fetch(fallback);
+    const data = await res.json();
+    return { rate: data.usd.bdt as number, date: data.date as string };
+  }
+}
+
+async function getDailyRate(): Promise<{ rate: number; date: string }> {
+  const today = new Date().toISOString().slice(0, 10);
+  try {
+    const cached = JSON.parse(
+      localStorage.getItem("usdBdtRate") || "null",
+    ) as { rate: number; date: string; fetchedFor: string } | null;
+    if (cached?.fetchedFor === today) return cached;
+  } catch {}
+  const fresh = await getUsdToBdt();
+  localStorage.setItem(
+    "usdBdtRate",
+    JSON.stringify({ ...fresh, fetchedFor: today }),
+  );
+  return fresh;
 }
 
 // Main Component
@@ -982,7 +1015,11 @@ export default function CostingSheet() {
   const [rows, setRows] = useState<Row[]>([emptyRow(1)]);
   const [nextId, setNextId] = useState(2);
   const [isSaving, setIsSaving] = useState(false);
-  const [toast, setToast] = useState<{ type: "success" | "error"; msg: string } | null>(null);
+  const [toast, setToast] = useState<{
+    type: "success" | "error";
+    msg: string;
+  } | null>(null);
+  const [rateStatus, setRateStatus] = useState("");
 
   useEffect(() => {
     try {
@@ -993,6 +1030,15 @@ export default function CostingSheet() {
     } catch {
       /* ignore */
     }
+  }, []);
+
+  useEffect(() => {
+    getDailyRate()
+      .then(({ rate, date }) => {
+        setParams((p) => ({ ...p, usdToTk: Number(rate) }));
+        setRateStatus(`Mid-market · 1 USD = ${Number(rate).toFixed(2)} Tk · ${date}`);
+      })
+      .catch(() => setRateStatus("Rate unavailable — enter manually"));
   }, []);
 
   function updateParam<K extends keyof Params>(key: K, value: Params[K]) {
@@ -1057,18 +1103,29 @@ export default function CostingSheet() {
           return {} as { params?: Params; entries?: EntryPayload[] };
         }
       })();
-      const prevEntries = Array.isArray(existing.entries) ? existing.entries : [];
+      const prevEntries = Array.isArray(existing.entries)
+        ? existing.entries
+        : [];
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({ params, entries: [...prevEntries, ...newEntries] }),
       );
 
-      setToast({ type: "success", msg: `${newEntries.length} entr${newEntries.length === 1 ? "y" : "ies"} saved successfully.` });
+      setToast({
+        type: "success",
+        msg: `${newEntries.length} entr${newEntries.length === 1 ? "y" : "ies"} saved successfully.`,
+      });
       setRows([emptyRow(1)]);
       setNextId(2);
     } catch (err) {
       console.error("Save error:", err);
-      setToast({ type: "error", msg: err instanceof Error ? err.message : "Failed to save. Check that the backend is running." });
+      setToast({
+        type: "error",
+        msg:
+          err instanceof Error
+            ? err.message
+            : "Failed to save. Check that the backend is running.",
+      });
     } finally {
       setIsSaving(false);
     }
@@ -1083,8 +1140,6 @@ export default function CostingSheet() {
         {/* Page Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            
-            
             <h1 className="text-xl font-semibold text-slate-700 tracking-tight uppercase">
               Costing Sheet
             </h1>
@@ -1202,6 +1257,11 @@ export default function CostingSheet() {
                 </div>
               ))}
             </div>
+            {rateStatus && (
+              <p className="text-[9px] text-slate-400 mt-1.5 text-right">
+                {rateStatus}
+              </p>
+            )}
           </div>
         </div>
 
