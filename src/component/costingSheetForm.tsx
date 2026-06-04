@@ -866,7 +866,7 @@ function RowCard({
               </div>
 
               <CalcChip
-                label="Buy Value (US$)"
+                label="Buy Value (USD$)"
                 value={fmt(row.buyValueUSD)}
                 variant="amber"
               />
