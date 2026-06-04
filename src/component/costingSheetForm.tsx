@@ -976,20 +976,15 @@ function RowCard({
 // ── Exchange rate helpers ──────────────────────────────────────────────────────
 
 async function getUsdToBdt(): Promise<{ rate: number; date: string }> {
-  const primary =
-    "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json";
-  const fallback =
-    "https://latest.currency-api.pages.dev/v1/currencies/usd.min.json";
-  try {
-    const res = await fetch(primary);
-    if (!res.ok) throw new Error("primary failed");
-    const data = await res.json();
-    return { rate: data.usd.bdt as number, date: data.date as string };
-  } catch {
-    const res = await fetch(fallback);
-    const data = await res.json();
-    return { rate: data.usd.bdt as number, date: data.date as string };
-  }
+  const res = await fetch("https://open.er-api.com/v6/latest/USD");
+  if (!res.ok) throw new Error(`Exchange rate API error: ${res.status}`);
+  const data = await res.json();
+  if (data.result !== "success") throw new Error("Exchange rate API returned non-success result");
+  const rate = data.rates?.BDT as number;
+  
+  const date = data.time_last_update_utc as string;
+  if (!rate) throw new Error("BDT rate missing from response");
+  return { rate, date };
 }
 
 async function getDailyRate(): Promise<{ rate: number; date: string }> {
@@ -1089,6 +1084,7 @@ export default function CostingSheet() {
       }));
 
       console.log("Saving entries:", newEntries);
+      console.log("hii");
       // Send each entry to the backend
       await Promise.all(newEntries.map((entry) => apiSaveEntry(entry)));
 
