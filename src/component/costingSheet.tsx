@@ -202,6 +202,7 @@ export default function CostingSheetDashboard() {
     async function loadEntries() {
       try {
         const entries = await apiGetEntries();
+        console.log("entries", entries)
         // Fetch params from localStorage (they are only stored locally)
         const localRaw = (() => {
           try {

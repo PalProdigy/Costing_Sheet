@@ -16,7 +16,7 @@ interface Params {
   targetBottomLine: number;
 }
 
-interface BOQItem {
+interface BOMItem {
   sl: number;
   description: string;
   qty: number;
@@ -40,7 +40,7 @@ interface Row {
   BOQ: string;
   BOQOemName: string;
   BOQSolutionName: string;
-  BOQItems: BOQItem[];
+  BOMItems: BOMItem[];
   buyValueUSD: number;
   promoCommitment: number;
   promoDisti: number;
@@ -101,11 +101,11 @@ function fmt(n: number, decimals = 2) {
   });
 }
 
-function BOQTotal(items: BOQItem[]) {
+function BOMTotal(items: BOMItem[]) {
   return items.reduce((s, i) => s + i.totalPrice, 0);
 }
 
-const emptyBOQItem = (sl: number): BOQItem => ({
+const emptyBOMItem = (sl: number): BOMItem => ({
   sl,
   description: "",
   qty: 1,
@@ -129,7 +129,7 @@ const emptyRow = (id: number): Row => ({
   BOQ: "",
   BOQOemName: "",
   BOQSolutionName: "",
-  BOQItems: [],
+  BOMItems: [],
   buyValueUSD: 0,
   promoCommitment: 0,
   promoDisti: 0,
@@ -246,11 +246,11 @@ function BOQModal({
     BOQ: string;
     BOQOemName: string;
     BOQSolutionName: string;
-    BOQItems: BOQItem[];
+    BOMItems: BOMItem[];
   };
   onConfirm: (
     BOQ: string,
-    items: BOQItem[],
+    items: BOMItem[],
     oemName: string,
     solutionName: string,
   ) => void;
@@ -259,8 +259,8 @@ function BOQModal({
   const [fileName, setFileName] = useState(initial.BOQ);
   const [oemName, setOemName] = useState(initial.BOQOemName);
   const [solutionName, setSolutionName] = useState(initial.BOQSolutionName);
-  const [items, setItems] = useState<BOQItem[]>(
-    initial.BOQItems.length ? initial.BOQItems : [emptyBOQItem(1)],
+  const [items, setItems] = useState<BOMItem[]>(
+    initial.BOMItems.length ? initial.BOMItems : [emptyBOMItem(1)],
   );
   const [isDragging, setIsDragging] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
@@ -309,7 +309,7 @@ function BOQModal({
       const iUnit = col("unit");
       const iTotal = col("total");
 
-      const parsed: BOQItem[] = [];
+      const parsed: BOMItem[] = [];
       for (let r = headerIdx + 1; r < raw.length; r++) {
         const cells = raw[r];
         const desc = String(cells[iDesc] ?? "").trim();
@@ -348,7 +348,7 @@ function BOQModal({
     parseFile(files[0]);
   }
 
-  function updateItem(sl: number, patch: Partial<BOQItem>) {
+  function updateItem(sl: number, patch: Partial<BOMItem>) {
     setItems((prev) =>
       prev.map((item) => {
         if (item.sl !== sl) return item;
@@ -362,14 +362,14 @@ function BOQModal({
   }
 
   function addItem() {
-    setItems((prev) => [...prev, emptyBOQItem(nextSl)]);
+    setItems((prev) => [...prev, emptyBOMItem(nextSl)]);
   }
 
   function removeItem(sl: number) {
     setItems((prev) => prev.filter((i) => i.sl !== sl));
   }
 
-  const grandTotal = BOQTotal(items);
+  const grandTotal = BOMTotal(items);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -669,7 +669,7 @@ function RowCard({
   const [BOQOpen, setBOQOpen] = useState(false);
 
   const BOQLabel = row.BOQ || "Upload / Edit BOQ";
-  const hasBOQ = row.BOQItems.length > 0;
+  const hasBOQ = row.BOMItems.length > 0;
 
   return (
     <>
@@ -679,14 +679,14 @@ function RowCard({
             BOQ: row.BOQ,
             BOQOemName: row.BOQOemName,
             BOQSolutionName: row.BOQSolutionName,
-            BOQItems: row.BOQItems,
+            BOMItems: row.BOMItems,
           }}
           onConfirm={(fileName, items, oemName, solutionName) => {
             onUpdate("BOQ", fileName);
-            onUpdate("BOQItems", items);
+            onUpdate("BOMItems", items);
             onUpdate("BOQOemName", oemName);
             onUpdate("BOQSolutionName", solutionName);
-            onUpdate("buyValueUSD", BOQTotal(items));
+            onUpdate("buyValueUSD", BOMTotal(items));
             setBOQOpen(false);
           }}
           onClose={() => setBOQOpen(false)}
@@ -834,7 +834,7 @@ function RowCard({
                         <span>{row.BOQSolutionName}</span>
                       )}
                       {(row.BOQOemName || row.BOQSolutionName) && " · "}
-                      Total: {fmt(BOQTotal(row.BOQItems))} USD
+                      Total: {fmt(BOMTotal(row.BOMItems))} USD
                     </p>
                   )} */}
                 </div>
@@ -850,7 +850,7 @@ function RowCard({
                   <span className="flex items-center gap-1 shrink-0">
                     {hasBOQ && (
                       <span className="text-[10px] font-bold bg-emerald-200 text-emerald-700 px-1.5 py-0.5 rounded-full">
-                        {row.BOQItems.length} items
+                        {row.BOMItems.length} items
                       </span>
                     )}
                     <svg
@@ -1074,7 +1074,7 @@ export default function CostingSheet() {
         saleValue: row.saleValue,
         bomOemName: row.BOQOemName,
         bomSolutionName: row.BOQSolutionName,
-        bomItems: row.BOQItems,
+        bomItems: row.BOMItems,
         buyValueUSD: row.buyValueUSD,
         promoCommitment: row.promoCommitment,
         promoDisti: row.promoDisti,
