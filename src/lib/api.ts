@@ -1,4 +1,4 @@
-const BACKEND = "/backend";
+const backendUrl = "http://localhost:8080";
 
 export interface BomItem {
   sl: number;
@@ -43,26 +43,43 @@ export interface EntryPayload {
 }
 
 export async function apiGetEntries(): Promise<EntryPayload[]> {
-  const res = await fetch(`${BACKEND}/entries`);
+  const res = await fetch(`${backendUrl}/entries`);
+  if (!res.ok) throw new Error(`GET /entries failed: ${res.status}`);
+  return res.json() as Promise<EntryPayload[]>;
+}
+export async function apiGetSingleEntries(id:number): Promise<EntryPayload[]> {
+  const res = await fetch(`${backendUrl}/entries/${id}`);
   if (!res.ok) throw new Error(`GET /entries failed: ${res.status}`);
   return res.json() as Promise<EntryPayload[]>;
 }
 
 export async function apiSaveEntry(entry: EntryPayload): Promise<EntryPayload> {
-  const res = await fetch(`${BACKEND}/entries`, {
+  const res = await fetch(`${backendUrl}/entries`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(entry),
   });
   if (!res.ok) {
-    const text = await res.text(); // grab the body
-    throw new Error(`POST /entries failed: ${res.status} — ${text}`);
+    const text = await res.text();
+    throw new Error(`POST /entries failed: ${res.status} - ${text}`);
+  }
+  return res.json() as Promise<EntryPayload>;
+}
+export async function apiUpdateEntry(entry: EntryPayload, id:number): Promise<EntryPayload> {
+  const res = await fetch(`${backendUrl}/entries/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(entry),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`PUT /entries failed: ${res.status} - ${text}`);
   }
   return res.json() as Promise<EntryPayload>;
 }
 
 export async function apiDeleteEntry(id: number): Promise<void> {
-  const res = await fetch(`${BACKEND}/entries/${id}`, {
+  const res = await fetch(`${backendUrl}/entries/${id}`, {
     method: "DELETE",
   });
   if (!res.ok) throw new Error(`DELETE /entries/${id} failed: ${res.status}`);
