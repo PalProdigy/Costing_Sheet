@@ -1076,6 +1076,7 @@ export default function CostingSheet() {
         bomSolutionName: row.BOQSolutionName,
         bomItems: row.BOMItems,
         buyValueUSD: row.buyValueUSD,
+        usdToTk: params.usdToTk,
         promoCommitment: row.promoCommitment,
         promoDisti: row.promoDisti,
         amcService: row.amcService,

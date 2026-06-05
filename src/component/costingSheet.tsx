@@ -202,7 +202,7 @@ export default function CostingSheetDashboard() {
     async function loadEntries() {
       try {
         const entries = await apiGetEntries();
-        console.log("entries", entries)
+        console.log("entries", entries);
         // Fetch params from localStorage (they are only stored locally)
         const localRaw = (() => {
           try {
@@ -263,7 +263,10 @@ export default function CostingSheetDashboard() {
   const avgMarginPct = entries.length
     ? entries.reduce((s, e) => s + e.netMarginPct, 0) / entries.length
     : 0;
-  const totalBuyUSD = entries.reduce((s, e) => s + e.buyValueUSD, 0);
+  const totalBuyUSD = entries.reduce(
+    (s, e) => s + (e.buyValueUSD ?? e.buyValueUsd ?? 0),
+    0,
+  );
   const totalBuyTK = entries.reduce((s, e) => s + e.buyValueTaka, 0);
   const totalOpEx = entries.reduce(
     (s, e) =>
@@ -553,7 +556,7 @@ export default function CostingSheetDashboard() {
                         <td className="px-4 py-3 text-slate-400 whitespace-nowrap">
                           {formatDate(entry.savedAt)}
                         </td>
-                        
+
                         <td className="px-3 py-3 text-center">
                           <div className="flex items-center justify-center gap-1">
                             <Link
@@ -562,7 +565,11 @@ export default function CostingSheetDashboard() {
                               className="w-5 h-5 rounded-full text-slate-600 hover:bg-blue-500 hover:text-white transition-all flex items-center justify-center"
                               title="Edit entry"
                             >
-                              <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3">
+                              <svg
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                className="w-3 h-3"
+                              >
                                 <path d="M13.488 2.513a1.75 1.75 0 0 0-2.475 0L2.317 11.21a1.75 1.75 0 0 0-.496 1.212v1.328c0 .414.336.75.75.75h1.328a1.75 1.75 0 0 0 1.212-.497l8.697-8.695a1.75 1.75 0 0 0 0-2.475Zm-1.414 1.06a.25.25 0 0 1 .354 0l.987.988a.25.25 0 0 1 0 .354L12 6.327l-1.342-1.341 1.416-1.413ZM3.378 12.13 9.564 5.944l1.341 1.341-6.186 6.187a.25.25 0 0 1-.173.073H3.25v-1.296a.25.25 0 0 1 .073-.173Z" />
                               </svg>
                             </Link>

@@ -472,3 +472,5 @@ CREATE DATABASE costingdb;
 4. Update `application.properties` with the PostgreSQL config shown in Section 4.
 
 5. Change `ddl-auto` to `update` so tables persist between restarts.
+
+
