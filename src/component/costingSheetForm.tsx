@@ -2,8 +2,14 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams, useRouter } from "next/navigation";
 import * as XLSX from "xlsx";
-import { apiSaveEntry, type EntryPayload } from "@/src/lib/api";
+import {
+  apiSaveEntry,
+  apiUpdateEntry,
+  apiGetSingleEntries,
+  type EntryPayload,
+} from "@/src/lib/api";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -973,6 +979,34 @@ function RowCard({
   );
 }
 
+// ── Edit helpers ──────────────────────────────────────────────────────────────
+
+function entryToRow(entry: EntryPayload): Row {
+  return {
+    id: 1,
+    poRefNo: entry.poRefNo ?? "",
+    poPlaceDate: entry.poPlaceDate ?? "",
+    oemRefNo: entry.oemRefNo ?? "",
+    disti: entry.disti ?? "",
+    principle: entry.principle ?? "",
+    acManager: entry.acManager ?? "",
+    type: entry.type ?? "",
+    product: entry.product ?? "",
+    invoiceNo: entry.invoiceNo ?? "",
+    clientName: entry.clientName ?? "",
+    saleValue: entry.saleValue ?? 0,
+    BOQ: entry.bomOemName || entry.bomSolutionName || "",
+    BOQOemName: entry.bomOemName ?? "",
+    BOQSolutionName: entry.bomSolutionName ?? "",
+    BOMItems: Array.isArray(entry.bomItems) ? entry.bomItems : [],
+    buyValueUSD: entry.buyValueUSD ?? 0,
+    promoCommitment: entry.promoCommitment ?? 0,
+    promoDisti: entry.promoDisti ?? 0,
+    amcService: entry.amcService ?? 0,
+    installation: entry.installation ?? 0,
+  };
+}
+
 // ── Exchange rate helpers ──────────────────────────────────────────────────────
 
 async function getUsdToBdt(): Promise<{ rate: number; date: string }> {
@@ -1006,15 +1040,25 @@ async function getDailyRate(): Promise<{ rate: number; date: string }> {
 // Main Component
 
 export default function CostingSheet() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  const editIdParam = searchParams?.get("id");
+  const editId = editIdParam ? Number(editIdParam) : null;
+  const isEditMode = editId !== null && !isNaN(editId);
+
   const [params, setParams] = useState<Params>(DEFAULT_PARAMS);
   const [rows, setRows] = useState<Row[]>([emptyRow(1)]);
   const [nextId, setNextId] = useState(2);
   const [isSaving, setIsSaving] = useState(false);
+  const [isLoadingEntry, setIsLoadingEntry] = useState(isEditMode);
   const [toast, setToast] = useState<{
     type: "success" | "error";
     msg: string;
   } | null>(null);
   const [rateStatus, setRateStatus] = useState("");
+
+  const editSavedAtRef = useRef<string>("");
 
   useEffect(() => {
     try {
@@ -1025,6 +1069,28 @@ export default function CostingSheet() {
     } catch {
       /* ignore */
     }
+  }, []);
+
+  // Load existing entry when in edit mode
+  useEffect(() => {
+    if (!isEditMode || editId === null) return;
+    async function loadEntry() {
+      try {
+        const result = await apiGetSingleEntries(editId!);
+        const entry = Array.isArray(result)
+          ? result[0]
+          : (result as unknown as EntryPayload);
+        if (!entry) throw new Error("Entry not found");
+        editSavedAtRef.current = entry.savedAt;
+        setRows([entryToRow(entry)]);
+      } catch {
+        setToast({ type: "error", msg: "Could not load entry for editing." });
+      } finally {
+        setIsLoadingEntry(false);
+      }
+    }
+    loadEntry();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -1056,6 +1122,70 @@ export default function CostingSheet() {
   async function handleSave() {
     setIsSaving(true);
     setToast(null);
+
+    // ── Edit / update mode ────────────────────────────────────────────────────
+    if (isEditMode && editId !== null) {
+      try {
+        const row = rows[0];
+        const updatedEntry: EntryPayload = {
+          id: editId,
+          savedAt: editSavedAtRef.current || new Date().toISOString(),
+          poRefNo: row.poRefNo,
+          poPlaceDate: row.poPlaceDate,
+          oemRefNo: row.oemRefNo,
+          disti: row.disti,
+          principle: row.principle,
+          acManager: row.acManager,
+          type: row.type,
+          product: row.product,
+          invoiceNo: row.invoiceNo,
+          clientName: row.clientName,
+          saleValue: row.saleValue,
+          bomOemName: row.BOQOemName,
+          bomSolutionName: row.BOQSolutionName,
+          bomItems: row.BOMItems,
+          buyValueUSD: row.buyValueUSD,
+          promoCommitment: row.promoCommitment,
+          promoDisti: row.promoDisti,
+          amcService: row.amcService,
+          installation: row.installation,
+          ...derive(row, params),
+        };
+
+        await apiUpdateEntry(updatedEntry, editId);
+
+        // Sync localStorage cache
+        try {
+          const stored = JSON.parse(
+            localStorage.getItem(STORAGE_KEY) || "{}",
+          ) as { params?: Params; entries?: EntryPayload[] };
+          if (Array.isArray(stored.entries)) {
+            stored.entries = stored.entries.map((e) =>
+              e.id === editId ? updatedEntry : e,
+            );
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+          }
+        } catch {
+          /* ignore */
+        }
+
+        setToast({ type: "success", msg: "Entry updated successfully." });
+        setTimeout(() => router.push("/costing_sheet"), 900);
+      } catch (err) {
+        setToast({
+          type: "error",
+          msg:
+            err instanceof Error
+              ? err.message
+              : "Failed to update. Check that the backend is running.",
+        });
+      } finally {
+        setIsSaving(false);
+      }
+      return;
+    }
+
+    // ── Create / new mode ─────────────────────────────────────────────────────
     try {
       const now = Date.now();
       const newEntries: EntryPayload[] = rows.map((row, i) => ({
@@ -1076,7 +1206,6 @@ export default function CostingSheet() {
         bomSolutionName: row.BOQSolutionName,
         bomItems: row.BOMItems,
         buyValueUSD: row.buyValueUSD,
-        usdToTk: params.usdToTk,
         promoCommitment: row.promoCommitment,
         promoDisti: row.promoDisti,
         amcService: row.amcService,
@@ -1084,9 +1213,6 @@ export default function CostingSheet() {
         ...derive(row, params),
       }));
 
-      console.log("Saving entries:", newEntries);
-      console.log("hii");
-      // Send each entry to the backend
       await Promise.all(newEntries.map((entry) => apiSaveEntry(entry)));
 
       // Keep localStorage in sync as a cache
@@ -1115,7 +1241,6 @@ export default function CostingSheet() {
       setRows([emptyRow(1)]);
       setNextId(2);
     } catch (err) {
-      console.error("Save error:", err);
       setToast({
         type: "error",
         msg:
@@ -1131,6 +1256,17 @@ export default function CostingSheet() {
   const paramInput =
     "w-full border border-slate-200 rounded-lg px-3 py-2 text-sm text-right text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-blue-400 bg-white transition-all";
 
+  if (isLoadingEntry) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-2 border-slate-300 border-t-slate-700 rounded-full animate-spin" />
+          <p className="text-sm text-slate-500">Loading entry…</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
       <div className="max-w-7xl mx-auto px-4 py-2 space-y-2">
@@ -1138,8 +1274,13 @@ export default function CostingSheet() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <h1 className="text-xl font-semibold text-slate-700 tracking-tight uppercase">
-              Costing Sheet
+              {isEditMode ? "Edit Entry" : "Costing Sheet"}
             </h1>
+            {isEditMode && (
+              <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 uppercase tracking-wider">
+                Editing #{editId}
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-3">
             <Link
@@ -1167,7 +1308,7 @@ export default function CostingSheet() {
               {isSaving ? (
                 <>
                   <span className="inline-block w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                  Saving…
+                  {isEditMode ? "Updating…" : "Saving…"}
                 </>
               ) : (
                 <>
@@ -1179,7 +1320,7 @@ export default function CostingSheet() {
                     <path d="M4 3a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h2v-5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v5h2a1 1 0 0 0 1-1V7.414a1 1 0 0 0-.293-.707l-3.414-3.414A1 1 0 0 0 13.586 3H13v3a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V3H4Z" />
                     <path d="M9 3h2v2H9V3Zm0 9h2v4H9v-4Z" />
                   </svg>
-                  Save
+                  {isEditMode ? "Update Entry" : "Save"}
                 </>
               )}
             </button>
@@ -1279,19 +1420,27 @@ export default function CostingSheet() {
 
         {/* Actions */}
         <div className="flex items-center gap-3 pb-6">
-          <button
-            onClick={addRow}
-            className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-sm px-5 py-2.5 rounded-xl font-semibold transition-all shadow-sm"
-          >
-            <span className="text-base leading-none font-bold">+</span>
-            New Row
-          </button>
+          {!isEditMode && (
+            <button
+              onClick={addRow}
+              className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-sm px-5 py-2.5 rounded-xl font-semibold transition-all shadow-sm"
+            >
+              <span className="text-base leading-none font-bold">+</span>
+              New Row
+            </button>
+          )}
           <button
             onClick={handleSave}
             disabled={isSaving}
             className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 text-white text-sm px-5 py-2.5 rounded-xl font-semibold transition-all shadow-sm"
           >
-            {isSaving ? "Saving…" : "Save"}
+            {isSaving
+              ? isEditMode
+                ? "Updating…"
+                : "Saving…"
+              : isEditMode
+                ? "Update Entry"
+                : "Save"}
           </button>
         </div>
       </div>
