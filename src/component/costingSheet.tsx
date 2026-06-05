@@ -264,7 +264,7 @@ export default function CostingSheetDashboard() {
     ? entries.reduce((s, e) => s + e.netMarginPct, 0) / entries.length
     : 0;
   const totalBuyUSD = entries.reduce(
-    (s, e) => s + (e.buyValueUSD ?? e.buyValueUsd ?? 0),
+    (s, e) => s + (e.buyValueUSD ?? 0),
     0,
   );
   const totalBuyTK = entries.reduce((s, e) => s + e.buyValueTaka, 0);
@@ -559,6 +559,21 @@ export default function CostingSheetDashboard() {
 
                         <td className="px-3 py-3 text-center">
                           <div className="flex items-center justify-center gap-1">
+                            <Link
+                              href={`/costing_sheet_view/${entry.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="w-5 h-5 rounded-full text-slate-600 hover:bg-teal-500 hover:text-white transition-all flex items-center justify-center"
+                              title="View details"
+                            >
+                              <svg
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                className="w-3 h-3"
+                              >
+                                <path d="M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
+                                <path d="M1.38 8a6.998 6.998 0 0 1 13.24 0 6.998 6.998 0 0 1-13.24 0ZM8 3a5 5 0 1 0 0 10A5 5 0 0 0 8 3Z" />
+                              </svg>
+                            </Link>
                             <Link
                               href={`/costing_sheet_form?id=${entry.id}`}
                               onClick={(e) => e.stopPropagation()}
