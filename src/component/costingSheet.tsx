@@ -568,7 +568,7 @@ export default function CostingSheetDashboard() {
                               <svg
                                 viewBox="0 0 16 16"
                                 fill="currentColor"
-                                className="w-3 h-3"
+                                className="w-5 h-5"
                               >
                                 <path d="M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
                                 <path d="M1.38 8a6.998 6.998 0 0 1 13.24 0 6.998 6.998 0 0 1-13.24 0ZM8 3a5 5 0 1 0 0 10A5 5 0 0 0 8 3Z" />
@@ -583,7 +583,7 @@ export default function CostingSheetDashboard() {
                               <svg
                                 viewBox="0 0 16 16"
                                 fill="currentColor"
-                                className="w-3 h-3"
+                                className="w-4 h-4"
                               >
                                 <path d="M13.488 2.513a1.75 1.75 0 0 0-2.475 0L2.317 11.21a1.75 1.75 0 0 0-.496 1.212v1.328c0 .414.336.75.75.75h1.328a1.75 1.75 0 0 0 1.212-.497l8.697-8.695a1.75 1.75 0 0 0 0-2.475Zm-1.414 1.06a.25.25 0 0 1 .354 0l.987.988a.25.25 0 0 1 0 .354L12 6.327l-1.342-1.341 1.416-1.413ZM3.378 12.13 9.564 5.944l1.341 1.341-6.186 6.187a.25.25 0 0 1-.173.073H3.25v-1.296a.25.25 0 0 1 .073-.173Z" />
                               </svg>
@@ -593,10 +593,12 @@ export default function CostingSheetDashboard() {
                                 e.stopPropagation();
                                 deleteEntry(entry.id);
                               }}
-                              className="w-5 h-5 rounded-full text-slate-600 hover:bg-red-500 hover:text-white transition-all text-[10px] font-bold flex items-center justify-center"
+                              className="w-5 h-5 rounded-full text-slate-600 hover:bg-red-500 hover:text-white transition-all flex items-center justify-center"
                               title="Delete entry"
                             >
-                              ✕
+                              <svg viewBox="0 0 16 16" fill="currentColor" className="w-4 h-4">
+                                <path fillRule="evenodd" d="M5 3.25V4H2.75a.75.75 0 0 0 0 1.5h.3l.815 8.15A1.5 1.5 0 0 0 5.357 15h5.285a1.5 1.5 0 0 0 1.493-1.35l.815-8.15h.3a.75.75 0 0 0 0-1.5H11v-.75A2.25 2.25 0 0 0 8.75 1h-1.5A2.25 2.25 0 0 0 5 3.25Zm2.25-.75a.75.75 0 0 0-.75.75V4h3v-.75a.75.75 0 0 0-.75-.75h-1.5ZM6.05 6a.75.75 0 0 1 .787.713l.275 5.5a.75.75 0 0 1-1.498.075l-.275-5.5A.75.75 0 0 1 6.05 6Zm3.9 0a.75.75 0 0 1 .712.787l-.275 5.5a.75.75 0 0 1-1.498-.075l.275-5.5A.75.75 0 0 1 9.95 6Z" clipRule="evenodd" />
+                              </svg>
                             </button>
                           </div>
                         </td>
