@@ -43,9 +43,9 @@ interface Row {
   invoiceNo: string;
   clientName: string;
   saleValue: number;
-  BOQ: string;
-  BOQOemName: string;
-  BOQSolutionName: string;
+  BOM: string;
+  BOMOemName: string;
+  BOMSolutionName: string;
   BOMItems: BOMItem[];
   buyValueUSD: number;
   promoCommitment: number;
@@ -132,9 +132,9 @@ const emptyRow = (id: number): Row => ({
   invoiceNo: "",
   clientName: "",
   saleValue: 0,
-  BOQ: "",
-  BOQOemName: "",
-  BOQSolutionName: "",
+  BOM: "",
+  BOMOemName: "",
+  BOMSolutionName: "",
   BOMItems: [],
   buyValueUSD: 0,
   promoCommitment: 0,
@@ -241,30 +241,30 @@ function SectionLabel({
   );
 }
 
-// ── BOQ Modal ──────────────────────────────────────────────────────────────────
+// ── BOM Modal ──────────────────────────────────────────────────────────────────
 
-function BOQModal({
+function BOMModal({
   initial,
   onConfirm,
   onClose,
 }: {
   initial: {
-    BOQ: string;
-    BOQOemName: string;
-    BOQSolutionName: string;
+    BOM: string;
+    BOMOemName: string;
+    BOMSolutionName: string;
     BOMItems: BOMItem[];
   };
   onConfirm: (
-    BOQ: string,
+    BOM: string,
     items: BOMItem[],
     oemName: string,
     solutionName: string,
   ) => void;
   onClose: () => void;
 }) {
-  const [fileName, setFileName] = useState(initial.BOQ);
-  const [oemName, setOemName] = useState(initial.BOQOemName);
-  const [solutionName, setSolutionName] = useState(initial.BOQSolutionName);
+  const [fileName, setFileName] = useState(initial.BOM);
+  const [oemName, setOemName] = useState(initial.BOMOemName);
+  const [solutionName, setSolutionName] = useState(initial.BOMSolutionName);
   const [items, setItems] = useState<BOMItem[]>(
     initial.BOMItems.length ? initial.BOMItems : [emptyBOMItem(1)],
   );
@@ -280,7 +280,7 @@ function BOQModal({
       const buffer = await file.arrayBuffer();
       const wb = XLSX.read(buffer, { type: "buffer" });
       const sheetName =
-        wb.SheetNames.find((n) => n.toLowerCase() === "BOQ") ??
+        wb.SheetNames.find((n) => n.toLowerCase() === "BOM") ??
         wb.SheetNames[0];
       const ws = wb.Sheets[sheetName];
       const raw = XLSX.utils.sheet_to_json<(string | number)[]>(ws, {
@@ -408,7 +408,7 @@ function BOQModal({
             </svg>
             <div>
               <h2 className="text-sm font-bold text-white">
-                Bill of Materials (BOQ)
+                Bill of Materials (BOM)
               </h2>
               {fileName && (
                 <p className="text-[10px] text-white/50 truncate max-w-xs">
@@ -480,9 +480,9 @@ function BOQModal({
             </div>
           )}
 
-          {/* BOQ Details */}
+          {/* BOM Details */}
           <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-3 py-2">
-            <SectionLabel color="bg-blue-500">BOQ Details</SectionLabel>
+            <SectionLabel color="bg-blue-500">BOM Details</SectionLabel>
             <div className="grid grid-cols-2 gap-3">
               <InputField
                 label="OEM / Product Name"
@@ -501,7 +501,7 @@ function BOQModal({
             </div>
           </div>
 
-          {/* BOQ Items */}
+          {/* BOM Items */}
           <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-3 py-2">
             <div className="flex items-center justify-between mb-1">
               <div className="flex items-center gap-2">
@@ -634,7 +634,7 @@ function BOQModal({
             </button>
             <button
               onClick={() =>
-                onConfirm(fileName || "BOQ", items, oemName, solutionName)
+                onConfirm(fileName || "BOM", items, oemName, solutionName)
               }
               className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-sm px-5 py-2 rounded-xl font-semibold transition-all shadow-sm"
             >
@@ -645,7 +645,7 @@ function BOQModal({
                   clipRule="evenodd"
                 />
               </svg>
-              Confirm BOQ
+              Confirm BOM
             </button>
           </div>
         </div>
@@ -672,30 +672,30 @@ function RowCard({
   canDelete: boolean;
 }) {
   const d = derive(row, params);
-  const [BOQOpen, setBOQOpen] = useState(false);
+  const [BOMOpen, setBOMOpen] = useState(false);
 
-  const BOQLabel = row.BOQ || "Upload / Edit BOQ";
-  const hasBOQ = row.BOMItems.length > 0;
+  const BOMLabel = row.BOM || "Upload / Edit BOM";
+  const hasBOM = row.BOMItems.length > 0;
 
   return (
     <>
-      {BOQOpen && (
-        <BOQModal
+      {BOMOpen && (
+        <BOMModal
           initial={{
-            BOQ: row.BOQ,
-            BOQOemName: row.BOQOemName,
-            BOQSolutionName: row.BOQSolutionName,
+            BOM: row.BOM,
+            BOMOemName: row.BOMOemName,
+            BOMSolutionName: row.BOMSolutionName,
             BOMItems: row.BOMItems,
           }}
           onConfirm={(fileName, items, oemName, solutionName) => {
-            onUpdate("BOQ", fileName);
+            onUpdate("BOM", fileName);
             onUpdate("BOMItems", items);
-            onUpdate("BOQOemName", oemName);
-            onUpdate("BOQSolutionName", solutionName);
+            onUpdate("BOMOemName", oemName);
+            onUpdate("BOMSolutionName", solutionName);
             onUpdate("buyValueUSD", BOMTotal(items));
-            setBOQOpen(false);
+            setBOMOpen(false);
           }}
-          onClose={() => setBOQOpen(false)}
+          onClose={() => setBOMOpen(false)}
         />
       )}
 
@@ -824,37 +824,37 @@ function RowCard({
                 accent="teal"
               />
 
-              {/* BOQ — modal trigger */}
+              {/* BOM — modal trigger */}
               <div className="flex flex-col gap-1">
                 <div className="flex gap-3">
                   <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                    BOQ
+                    BOM
                   </label>
-                  {/* {hasBOQ && (
+                  {/* {hasBOM && (
                     <p className="text-[10px] text-slate-400 tabular-nums">
-                      {row.BOQOemName && (
-                        <span className="font-medium">{row.BOQOemName}</span>
+                      {row.BOMOemName && (
+                        <span className="font-medium">{row.BOMOemName}</span>
                       )}
-                      {row.BOQOemName && row.BOQSolutionName && " · "}
-                      {row.BOQSolutionName && (
-                        <span>{row.BOQSolutionName}</span>
+                      {row.BOMOemName && row.BOMSolutionName && " · "}
+                      {row.BOMSolutionName && (
+                        <span>{row.BOMSolutionName}</span>
                       )}
-                      {(row.BOQOemName || row.BOQSolutionName) && " · "}
+                      {(row.BOMOemName || row.BOMSolutionName) && " · "}
                       Total: {fmt(BOMTotal(row.BOMItems))} USD
                     </p>
                   )} */}
                 </div>
                 <button
-                  onClick={() => setBOQOpen(true)}
+                  onClick={() => setBOMOpen(true)}
                   className={`w-full rounded-lg border px-3 py-2 text-xs text-left transition-all flex items-center justify-between gap-2 ${
-                    hasBOQ
+                    hasBOM
                       ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                       : "border-slate-200 bg-white text-slate-400 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600"
                   }`}
                 >
-                  <span className="truncate font-medium">{BOQLabel}</span>
+                  <span className="truncate font-medium">{BOMLabel}</span>
                   <span className="flex items-center gap-1 shrink-0">
-                    {hasBOQ && (
+                    {hasBOM && (
                       <span className="text-[10px] font-bold bg-emerald-200 text-emerald-700 px-1.5 py-0.5 rounded-full">
                         {row.BOMItems.length} items
                       </span>
@@ -995,9 +995,9 @@ function entryToRow(entry: EntryPayload): Row {
     invoiceNo: entry.invoiceNo ?? "",
     clientName: entry.clientName ?? "",
     saleValue: entry.saleValue ?? 0,
-    BOQ: entry.bomOemName || entry.bomSolutionName || "",
-    BOQOemName: entry.bomOemName ?? "",
-    BOQSolutionName: entry.bomSolutionName ?? "",
+    BOM: entry.bomOemName || entry.bomSolutionName || "",
+    BOMOemName: entry.bomOemName ?? "",
+    BOMSolutionName: entry.bomSolutionName ?? "",
     BOMItems: Array.isArray(entry.bomItems) ? entry.bomItems : [],
     buyValueUSD: entry.buyValueUSD ?? 0,
     promoCommitment: entry.promoCommitment ?? 0,
@@ -1141,8 +1141,8 @@ export default function CostingSheet() {
           invoiceNo: row.invoiceNo,
           clientName: row.clientName,
           saleValue: row.saleValue,
-          bomOemName: row.BOQOemName,
-          bomSolutionName: row.BOQSolutionName,
+          bomOemName: row.BOMOemName,
+          bomSolutionName: row.BOMSolutionName,
           bomItems: row.BOMItems,
           buyValueUSD: row.buyValueUSD,
           promoCommitment: row.promoCommitment,
@@ -1202,8 +1202,8 @@ export default function CostingSheet() {
         invoiceNo: row.invoiceNo,
         clientName: row.clientName,
         saleValue: row.saleValue,
-        bomOemName: row.BOQOemName,
-        bomSolutionName: row.BOQSolutionName,
+        bomOemName: row.BOMOemName,
+        bomSolutionName: row.BOMSolutionName,
         bomItems: row.BOMItems,
         buyValueUSD: row.buyValueUSD,
         promoCommitment: row.promoCommitment,
