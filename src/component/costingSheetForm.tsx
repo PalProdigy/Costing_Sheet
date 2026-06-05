@@ -100,8 +100,8 @@ function derive(row: Row, p: Params): Derived {
   };
 }
 
-function fmt(n: number, decimals = 2) {
-  return n.toLocaleString("en-BD", {
+function fmt(n: number | undefined | null, decimals = 2) {
+  return (n ?? 0).toLocaleString("en-BD", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   });
@@ -265,14 +265,17 @@ function BOMModal({
   const [fileName, setFileName] = useState(initial.BOM);
   const [oemName, setOemName] = useState(initial.BOMOemName);
   const [solutionName, setSolutionName] = useState(initial.BOMSolutionName);
+  const safeInitial = normalizeBOMItems(initial.BOMItems);
   const [items, setItems] = useState<BOMItem[]>(
-    initial.BOMItems.length ? initial.BOMItems : [emptyBOMItem(1)],
+    safeInitial.length ? safeInitial : [emptyBOMItem(1)],
   );
   const [isDragging, setIsDragging] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const nextSl = items.length ? Math.max(...items.map((i) => i.sl)) + 1 : 1;
+  const nextSl = items.length
+    ? Math.max(0, ...items.map((i) => i.sl)) + 1
+    : 1;
 
   const parseFile = useCallback(async (file: File) => {
     setParseError(null);
@@ -981,6 +984,23 @@ function RowCard({
 
 // ── Edit helpers ──────────────────────────────────────────────────────────────
 
+function normalizeBOMItems(raw: unknown): BOMItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((item: Record<string, unknown>, i: number) => {
+    const qty = Number(item.qty) || 0;
+    const unitPrice = Number(item.unitPrice ?? item.unit_price) || 0;
+    const totalPrice =
+      Number(item.totalPrice ?? item.total_price) || qty * unitPrice;
+    return {
+      sl: typeof item.sl === "number" ? item.sl : i + 1,
+      description: String(item.description ?? ""),
+      qty,
+      unitPrice,
+      totalPrice,
+    };
+  });
+}
+
 function entryToRow(entry: EntryPayload): Row {
   return {
     id: 1,
@@ -994,16 +1014,16 @@ function entryToRow(entry: EntryPayload): Row {
     product: entry.product ?? "",
     invoiceNo: entry.invoiceNo ?? "",
     clientName: entry.clientName ?? "",
-    saleValue: entry.saleValue ?? 0,
+    saleValue: Number(entry.saleValue) || 0,
     BOM: entry.bomOemName || entry.bomSolutionName || "",
     BOMOemName: entry.bomOemName ?? "",
     BOMSolutionName: entry.bomSolutionName ?? "",
-    BOMItems: Array.isArray(entry.bomItems) ? entry.bomItems : [],
-    buyValueUSD: entry.buyValueUSD ?? 0,
-    promoCommitment: entry.promoCommitment ?? 0,
-    promoDisti: entry.promoDisti ?? 0,
-    amcService: entry.amcService ?? 0,
-    installation: entry.installation ?? 0,
+    BOMItems: normalizeBOMItems(entry.bomItems),
+    buyValueUSD: Number(entry.buyValueUSD) || 0,
+    promoCommitment: Number(entry.promoCommitment) || 0,
+    promoDisti: Number(entry.promoDisti) || 0,
+    amcService: Number(entry.amcService) || 0,
+    installation: Number(entry.installation) || 0,
   };
 }
 
