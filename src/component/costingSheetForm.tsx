@@ -275,9 +275,7 @@ function BOMModal({
   const [parseError, setParseError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const nextSl = items.length
-    ? Math.max(0, ...items.map((i) => i.sl)) + 1
-    : 1;
+  const nextSl = items.length ? Math.max(0, ...items.map((i) => i.sl)) + 1 : 1;
 
   const parseFile = useCallback(async (file: File) => {
     setParseError(null);
@@ -1035,9 +1033,10 @@ async function getUsdToBdt(): Promise<{ rate: number; date: string }> {
   const res = await fetch("https://open.er-api.com/v6/latest/USD");
   if (!res.ok) throw new Error(`Exchange rate API error: ${res.status}`);
   const data = await res.json();
-  if (data.result !== "success") throw new Error("Exchange rate API returned non-success result");
+  if (data.result !== "success")
+    throw new Error("Exchange rate API returned non-success result");
   const rate = data.rates?.BDT as number;
-  
+
   const date = data.time_last_update_utc as string;
   if (!rate) throw new Error("BDT rate missing from response");
   return { rate, date };
@@ -1046,9 +1045,11 @@ async function getUsdToBdt(): Promise<{ rate: number; date: string }> {
 async function getDailyRate(): Promise<{ rate: number; date: string }> {
   const today = new Date().toISOString().slice(0, 10);
   try {
-    const cached = JSON.parse(
-      localStorage.getItem("usdBdtRate") || "null",
-    ) as { rate: number; date: string; fetchedFor: string } | null;
+    const cached = JSON.parse(localStorage.getItem("usdBdtRate") || "null") as {
+      rate: number;
+      date: string;
+      fetchedFor: string;
+    } | null;
     if (cached?.fetchedFor === today) return cached;
   } catch {}
   const fresh = await getUsdToBdt();
@@ -1091,9 +1092,16 @@ export default function CostingSheet() {
         // Keep localStorage in sync as cache
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
-          const stored = raw ? (JSON.parse(raw) as { params?: Params; entries?: EntryPayload[] }) : {};
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...stored, params: p }));
-        } catch { /* ignore */ }
+          const stored = raw
+            ? (JSON.parse(raw) as { params?: Params; entries?: EntryPayload[] })
+            : {};
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({ ...stored, params: p }),
+          );
+        } catch {
+          /* ignore */
+        }
       } catch {
         // Backend unavailable — fall back to localStorage
         try {
@@ -1101,7 +1109,9 @@ export default function CostingSheet() {
           if (!raw) return;
           const { params: p } = JSON.parse(raw) as { params: Params };
           if (p) setParams(p);
-        } catch { /* ignore */ }
+        } catch {
+          /* ignore */
+        }
       }
     }
     loadParams();
@@ -1126,14 +1136,16 @@ export default function CostingSheet() {
       }
     }
     loadEntry();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     getDailyRate()
       .then(({ rate, date }) => {
         setParams((p) => ({ ...p, usdToTk: Number(rate) }));
-        setRateStatus(`Mid-market · 1 USD = ${Number(rate).toFixed(2)} Tk · ${date}`);
+        setRateStatus(
+          `Mid-market · 1 USD = ${Number(rate).toFixed(2)} Tk · ${date}`,
+        );
       })
       .catch(() => setRateStatus("Rate unavailable — enter manually"));
   }, []);
@@ -1185,6 +1197,10 @@ export default function CostingSheet() {
           promoDisti: row.promoDisti,
           amcService: row.amcService,
           installation: row.installation,
+          taxRate: params.taxRate,
+          aitRate: params.aitRate,
+          vatRate: params.vatRate,
+          usdToTk: params.usdToTk,
           ...derive(row, params),
         };
 
@@ -1203,7 +1219,10 @@ export default function CostingSheet() {
               e.id === editId ? updatedEntry : e,
             );
           }
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...stored, params }));
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({ ...stored, params }),
+          );
         } catch {
           /* ignore */
         }
@@ -1252,6 +1271,10 @@ export default function CostingSheet() {
         promoDisti: row.promoDisti,
         amcService: row.amcService,
         installation: row.installation,
+        taxRate: params.taxRate,
+        aitRate: params.aitRate,
+        vatRate: params.vatRate,
+        usdToTk: params.usdToTk,
         ...derive(row, params),
       }));
 
