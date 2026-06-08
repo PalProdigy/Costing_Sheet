@@ -88,3 +88,31 @@ export async function apiDeleteEntry(id: number): Promise<void> {
   });
   if (!res.ok) throw new Error(`DELETE /entries/${id} failed: ${res.status}`);
 }
+
+export interface ParamsPayload {
+  taxRate: number;
+  aitRate: number;
+  vatRate: number;
+  usdToTk: number;
+  targetTopLine: number;
+  targetBottomLine: number;
+}
+
+export async function apiGetParams(): Promise<ParamsPayload> {
+  const res = await fetch(`${backendUrl}/params`);
+  if (!res.ok) throw new Error(`GET /params failed: ${res.status}`);
+  return res.json() as Promise<ParamsPayload>;
+}
+
+export async function apiSaveParams(params: ParamsPayload): Promise<ParamsPayload> {
+  const res = await fetch(`${backendUrl}/params`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`PUT /params failed: ${res.status} - ${text}`);
+  }
+  return res.json() as Promise<ParamsPayload>;
+}
