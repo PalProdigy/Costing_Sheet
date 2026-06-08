@@ -54,8 +54,7 @@ interface StoredData {
     aitRate: number;
     vatRate: number;
     usdToTk: number;
-    targetTopLine: number;
-    targetBottomLine: number;
+   
   };
   entries: SavedEntry[];
 }
@@ -222,8 +221,7 @@ export default function CostingSheetDashboard() {
           aitRate: 0.03,
           vatRate: 0.1,
           usdToTk: 135,
-          targetTopLine: 0,
-          targetBottomLine: 0,
+         
         };
         setData({ params, entries });
         // Sync backend data into localStorage

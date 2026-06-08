@@ -94,8 +94,6 @@ export interface ParamsPayload {
   aitRate: number;
   vatRate: number;
   usdToTk: number;
-  targetTopLine: number;
-  targetBottomLine: number;
 }
 
 export async function apiGetParams(): Promise<ParamsPayload> {
@@ -105,6 +103,7 @@ export async function apiGetParams(): Promise<ParamsPayload> {
 }
 
 export async function apiSaveParams(params: ParamsPayload): Promise<ParamsPayload> {
+  console.log("Saving params to backend", params);
   const res = await fetch(`${backendUrl}/parameters`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },

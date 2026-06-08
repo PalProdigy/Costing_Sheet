@@ -20,8 +20,7 @@ interface Params {
   aitRate: number;
   vatRate: number;
   usdToTk: number;
-  targetTopLine: number;
-  targetBottomLine: number;
+  
 }
 
 interface BOMItem {
@@ -150,8 +149,7 @@ const DEFAULT_PARAMS: Params = {
   aitRate: 0.03,
   vatRate: 0.1,
   usdToTk: 135,
-  targetTopLine: 0,
-  targetBottomLine: 0,
+  
 };
 
 const STORAGE_KEY = "nhq_costing_sheet";
