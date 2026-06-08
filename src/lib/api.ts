@@ -99,20 +99,20 @@ export interface ParamsPayload {
 }
 
 export async function apiGetParams(): Promise<ParamsPayload> {
-  const res = await fetch(`${backendUrl}/params`);
-  if (!res.ok) throw new Error(`GET /params failed: ${res.status}`);
+  const res = await fetch(`${backendUrl}/parameters`);
+  if (!res.ok) throw new Error(`GET /parameters failed: ${res.status}`);
   return res.json() as Promise<ParamsPayload>;
 }
 
 export async function apiSaveParams(params: ParamsPayload): Promise<ParamsPayload> {
-  const res = await fetch(`${backendUrl}/params`, {
+  const res = await fetch(`${backendUrl}/parameters`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(params),
   });
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`PUT /params failed: ${res.status} - ${text}`);
+    throw new Error(`PUT /parameters failed: ${res.status} - ${text}`);
   }
   return res.json() as Promise<ParamsPayload>;
 }

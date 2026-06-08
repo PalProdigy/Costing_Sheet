@@ -206,6 +206,7 @@ export default function CostingSheetDashboard() {
           apiGetParams().catch(() => null),
         ]);
         console.log("entries", entries);
+        console.log("backendParams", backendParams);
         // Prefer backend params; fall back to localStorage cache
         const localRaw = (() => {
           try {
