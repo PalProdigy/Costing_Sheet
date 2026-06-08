@@ -30,6 +30,10 @@ export interface EntryPayload {
   promoDisti: number;
   amcService: number;
   installation: number;
+  taxRate: number;
+  aitRate: number;
+  vatRate: number;
+  usdToTk: number;
   buyValueTaka: number;
   vatAmount: number;
   taxAmount: number;
