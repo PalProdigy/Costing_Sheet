@@ -8,6 +8,8 @@ import {
   apiSaveEntry,
   apiUpdateEntry,
   apiGetSingleEntries,
+  apiGetParams,
+  apiSaveParams,
   type EntryPayload,
 } from "@/src/lib/api";
 
@@ -1066,6 +1068,7 @@ export default function CostingSheet() {
   const editIdParam = searchParams?.get("id");
   const editId = editIdParam ? Number(editIdParam) : null;
   const isEditMode = editId !== null && !isNaN(editId);
+  const fromView = searchParams?.get("from") === "view";
 
   const [params, setParams] = useState<Params>(DEFAULT_PARAMS);
   const [rows, setRows] = useState<Row[]>([emptyRow(1)]);
@@ -1081,14 +1084,27 @@ export default function CostingSheet() {
   const editSavedAtRef = useRef<string>("");
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const { params: p } = JSON.parse(raw) as { params: Params };
-      if (p) setParams(p);
-    } catch {
-      /* ignore */
+    async function loadParams() {
+      try {
+        const p = await apiGetParams();
+        setParams(p);
+        // Keep localStorage in sync as cache
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const stored = raw ? (JSON.parse(raw) as { params?: Params; entries?: EntryPayload[] }) : {};
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...stored, params: p }));
+        } catch { /* ignore */ }
+      } catch {
+        // Backend unavailable — fall back to localStorage
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const { params: p } = JSON.parse(raw) as { params: Params };
+          if (p) setParams(p);
+        } catch { /* ignore */ }
+      }
     }
+    loadParams();
   }, []);
 
   // Load existing entry when in edit mode
@@ -1172,7 +1188,10 @@ export default function CostingSheet() {
           ...derive(row, params),
         };
 
-        await apiUpdateEntry(updatedEntry, editId);
+        await Promise.all([
+          apiUpdateEntry(updatedEntry, editId),
+          apiSaveParams(params),
+        ]);
 
         // Sync localStorage cache
         try {
@@ -1183,14 +1202,17 @@ export default function CostingSheet() {
             stored.entries = stored.entries.map((e) =>
               e.id === editId ? updatedEntry : e,
             );
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
           }
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...stored, params }));
         } catch {
           /* ignore */
         }
 
         setToast({ type: "success", msg: "Entry updated successfully." });
-        setTimeout(() => router.push("/costing_sheet"), 900);
+        const redirectTo = fromView
+          ? `/costing_sheet_view/${editId}`
+          : "/costing_sheet";
+        setTimeout(() => router.push(redirectTo), 900);
       } catch (err) {
         setToast({
           type: "error",
@@ -1233,7 +1255,10 @@ export default function CostingSheet() {
         ...derive(row, params),
       }));
 
-      await Promise.all(newEntries.map((entry) => apiSaveEntry(entry)));
+      await Promise.all([
+        ...newEntries.map((entry) => apiSaveEntry(entry)),
+        apiSaveParams(params),
+      ]);
 
       // Keep localStorage in sync as a cache
       const existing = (() => {
@@ -1303,23 +1328,44 @@ export default function CostingSheet() {
             )}
           </div>
           <div className="flex items-center gap-3">
-            <Link
-              href="/costing_sheet"
-              className="group flex items-center gap-2 border border-slate-200 hover:border-slate-300 bg-[#1D293D] hover:bg-slate-700 text-slate-50 hover:text-slate-100 text-sm font-semibold px-4 py-2 rounded-xl transition-all shadow-sm"
-            >
-              <svg
-                viewBox="0 0 20 20"
-                fill="currentColor"
-                className="w-3.5 h-3.5 transition-transform duration-200 group-hover:-translate-x-0.5"
+            {!(isEditMode && fromView) && (
+              <Link
+                href="/costing_sheet"
+                className="group flex items-center gap-2 border border-slate-200 hover:border-slate-300 bg-[#1D293D] hover:bg-slate-700 text-slate-50 hover:text-slate-100 text-sm font-semibold px-4 py-2 rounded-xl transition-all shadow-sm"
               >
-                <path
-                  fillRule="evenodd"
-                  d="M11.78 5.22a.75.75 0 0 1 0 1.06L8.06 10l3.72 3.72a.75.75 0 1 1-1.06 1.06l-4.25-4.25a.75.75 0 0 1 0-1.06l4.25-4.25a.75.75 0 0 1 1.06 0Z"
-                  clipRule="evenodd"
-                />
-              </svg>
-              Back To Dashboard
-            </Link>
+                <svg
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                  className="w-3.5 h-3.5 transition-transform duration-200 group-hover:-translate-x-0.5"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M11.78 5.22a.75.75 0 0 1 0 1.06L8.06 10l3.72 3.72a.75.75 0 1 1-1.06 1.06l-4.25-4.25a.75.75 0 0 1 0-1.06l4.25-4.25a.75.75 0 0 1 1.06 0Z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+                Back To Dashboard
+              </Link>
+            )}
+            {isEditMode && fromView && (
+              <Link
+                href={`/costing_sheet_view/${editId}`}
+                className="group flex items-center gap-2 border border-slate-200 hover:border-slate-300 bg-[#1D293D] hover:bg-slate-700 text-slate-50 hover:text-slate-100 text-sm font-semibold px-4 py-2 rounded-xl transition-all shadow-sm"
+              >
+                <svg
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                  className="w-3.5 h-3.5 transition-transform duration-200 group-hover:-translate-x-0.5"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M11.78 5.22a.75.75 0 0 1 0 1.06L8.06 10l3.72 3.72a.75.75 0 1 1-1.06 1.06l-4.25-4.25a.75.75 0 0 1 0-1.06l4.25-4.25a.75.75 0 0 1 1.06 0Z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+                Back to View
+              </Link>
+            )}
             <button
               onClick={handleSave}
               disabled={isSaving}

@@ -159,7 +159,7 @@ export default function CostingSheetView() {
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <Link
-                href={`/costing_sheet_form?id=${entry.id}`}
+                href={`/costing_sheet_form?id=${entry.id}&from=view`}
                 className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl bg-white/10 text-white/80 hover:bg-white/20 transition-all"
               >
                 <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3">
@@ -371,7 +371,7 @@ export default function CostingSheetView() {
             Back to Dashboard
           </Link>
           <Link
-            href={`/costing_sheet_form?id=${entry.id}`}
+            href={`/costing_sheet_form?id=${entry.id}&from=view`}
             className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-xs px-4 py-2 rounded-xl font-semibold transition-all shadow-sm"
           >
             <svg viewBox="0 0 16 16" fill="currentColor" className="w-3 h-3">

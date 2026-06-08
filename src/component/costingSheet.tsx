@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { apiGetEntries, apiDeleteEntry } from "@/src/lib/api";
+import { apiGetEntries, apiDeleteEntry, apiGetParams } from "@/src/lib/api";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -201,9 +201,12 @@ export default function CostingSheetDashboard() {
   useEffect(() => {
     async function loadEntries() {
       try {
-        const entries = await apiGetEntries();
+        const [entries, backendParams] = await Promise.all([
+          apiGetEntries(),
+          apiGetParams().catch(() => null),
+        ]);
         console.log("entries", entries);
-        // Fetch params from localStorage (they are only stored locally)
+        // Prefer backend params; fall back to localStorage cache
         const localRaw = (() => {
           try {
             return JSON.parse(
@@ -213,7 +216,7 @@ export default function CostingSheetDashboard() {
             return null;
           }
         })();
-        const params = localRaw?.params ?? {
+        const params = backendParams ?? localRaw?.params ?? {
           taxRate: 0.05,
           aitRate: 0.03,
           vatRate: 0.1,
