@@ -1204,7 +1204,7 @@ export default function CostingSheet() {
 
         await Promise.all([
           apiUpdateEntry(updatedEntry, editId),
-          apiSaveParams(params),
+          apiSaveParams({ taxRate: params.taxRate, aitRate: params.aitRate, vatRate: params.vatRate, usdToTk: params.usdToTk }),
         ]);
 
         // Sync localStorage cache
@@ -1278,7 +1278,7 @@ export default function CostingSheet() {
 
       await Promise.all([
         ...newEntries.map((entry) => apiSaveEntry(entry)),
-        apiSaveParams(params),
+        apiSaveParams({ taxRate: params.taxRate, aitRate: params.aitRate, vatRate: params.vatRate, usdToTk: params.usdToTk }),
       ]);
 
       // Keep localStorage in sync as a cache

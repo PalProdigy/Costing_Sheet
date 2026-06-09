@@ -58,6 +58,7 @@ export async function apiGetSingleEntries(id:number): Promise<EntryPayload[]> {
 }
 
 export async function apiSaveEntry(entry: EntryPayload): Promise<EntryPayload> {
+  console.log("Saving entry to backend", entry);
   const res = await fetch(`${backendUrl}/entries`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
