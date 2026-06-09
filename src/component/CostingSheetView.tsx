@@ -75,6 +75,7 @@ export default function CostingSheetView() {
         const result = await apiGetSingleEntries(id);
         const single = Array.isArray(result) ? result[0] : (result as unknown as EntryPayload);
         if (!single) throw new Error("Entry not found");
+        console.log("Loaded entry from backend:", single);
         setEntry(single);
       } catch {
         setError("Could not load entry. Please try again.");
@@ -174,7 +175,7 @@ export default function CostingSheetView() {
           <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
               { label: "Sale Value", value: `৳ ${fmt(entry.saleValue, 0)}`, sub: "TK", color: "text-white" },
-              { label: "Buy Value (USD)", value: `$ ${fmt(entry.buyValueUSD, 2)}`, sub: `≈ ৳ ${fmt(entry.buyValueTaka, 0)}`, color: "text-amber-300" },
+              { label: "Buy Value (USD)", value: `$ ${fmt(entry.buyValueUSD ?? entry.buyValueUsd, 2)}`, sub: `≈ ৳ ${fmt(entry.buyValueTaka, 0)}`, color: "text-amber-300" },
               { label: "Net Margin", value: `৳ ${fmt(entry.netMargin, 0)}`, sub: "TK", color: marginPositive ? "text-emerald-300" : "text-red-400" },
               { label: "Net Margin %", value: `${fmt(entry.netMarginPct, 2)}%`, sub: marginPositive ? "Profitable" : "Loss", color: marginPositive ? "text-emerald-300" : "text-red-400" },
             ].map((kpi) => (
@@ -255,8 +256,8 @@ export default function CostingSheetView() {
                       <td className="px-4 py-2.5 text-center text-slate-400 font-medium">{item.sl ?? i + 1}</td>
                       <td className="px-4 py-2.5 text-slate-700 font-medium">{item.description || "—"}</td>
                       <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">{fmt(item.qty, 0)}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-amber-700 font-semibold">{fmt(item.unitPrice, 2)}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums font-bold text-slate-800">{fmt(item.totalPrice, 2)}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums text-amber-700 font-semibold">{fmt(item.unitPriceUsd, 2)}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums font-bold text-slate-800">{fmt(item.totalPriceUsd, 2)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -266,7 +267,7 @@ export default function CostingSheetView() {
                       Total
                     </td>
                     <td className="px-4 py-2.5 text-right tabular-nums font-black text-slate-800">
-                      {fmt(entry.bomItems.reduce((s, i) => s + (i.totalPrice ?? 0), 0), 2)}
+                      {fmt(entry.bomItems.reduce((s, i) => s + (i.totalPriceUsd ?? 0), 0), 2)}
                     </td>
                   </tr>
                 </tfoot>
@@ -289,7 +290,7 @@ export default function CostingSheetView() {
           {/* Flow row: Sale → deductions → Net */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mb-4">
             <InfoTile label="Sale Value" value={`৳ ${fmt(entry.saleValue, 0)}`} accent="text-teal-700" />
-            <InfoTile label="Buy Value (USD)" value={`$ ${fmt(entry.buyValueUSD, 2)}`} accent="text-amber-700" />
+            <InfoTile label="Buy Value (USD)" value={`$ ${fmt(entry.buyValueUSD ?? entry.buyValueUsd, 2)}`} accent="text-amber-700" />
             <InfoTile label="Buy Value (TK)" value={`৳ ${fmt(entry.buyValueTaka, 0)}`} accent="text-amber-700" />
             <InfoTile label="Sale w/o All Tax" value={`৳ ${fmt(entry.saleWithoutAllTax, 0)}`} />
           </div>
