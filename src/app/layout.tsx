@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "sonner";
+import { AuthProvider } from "@/src/context/auth-context";
 import { PermissionProvider } from "@/src/context/permission-context";
 import { getServerAuthContext } from "@/src/lib/server-auth-context";
 
@@ -20,11 +21,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full bg-[#F5F8FC] text-slate-900">
-        <PermissionProvider permissions={permissions}>
-          <div className="min-h-screen bg-[#F5F8FC]">
-            {children}
-          </div>
-        </PermissionProvider>
+        <AuthProvider>
+          <PermissionProvider permissions={permissions}>
+            <div className="min-h-screen bg-[#F5F8FC]">
+              {children}
+            </div>
+          </PermissionProvider>
+        </AuthProvider>
         <Toaster richColors position="top-right" />
       </body>
     </html>

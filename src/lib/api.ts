@@ -1,4 +1,4 @@
-const backendUrl = "http://localhost:8080";
+const backendUrl = "/api/proxy";
 
 export interface BomItem {
   sl: number;

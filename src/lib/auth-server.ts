@@ -70,27 +70,32 @@ export function applyAuthCookies(
   previousRefreshToken?: string,
 ): void {
   const expiresAt = Date.now() + token.expires_in * 1000;
+  const secure = process.env.NODE_ENV === "production";
   response.cookies.set(ACCESS_TOKEN_COOKIE, token.access_token, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
+    secure,
   });
   response.cookies.set(EXPIRES_AT_COOKIE, String(expiresAt), {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
+    secure,
   });
   response.cookies.set(REFRESH_TOKEN_COOKIE, token.refresh_token ?? previousRefreshToken ?? "", {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
     maxAge: 60 * 60 * 24 * 7,
+    secure,
   });
   if (token.id_token) {
     response.cookies.set(ID_TOKEN_COOKIE, token.id_token, {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
+      secure,
     });
   }
 }
