@@ -266,7 +266,7 @@ export default function CostingSheetDashboard() {
     ? entries.reduce((s, e) => s + e.netMarginPct, 0) / entries.length
     : 0;
   const totalBuyUSD = entries.reduce(
-    (s, e) => s + (e.buyValueUSD ?? 0),
+    (s, e) => s + (e.buyValueUSD ?? e.buyValueUsd ?? 0),
     0,
   );
   const totalBuyTK = entries.reduce((s, e) => s + e.buyValueTaka, 0);
