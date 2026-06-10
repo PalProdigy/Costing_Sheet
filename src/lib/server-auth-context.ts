@@ -1,9 +1,9 @@
-import { AUTH_SERVER_BASE_URL } from "./auth-config";
+import { AUTH_SERVER_BASE_URL } from "@/src/lib/auth-config";
 import {
   decodeJwtPayload,
   getStoredTokens,
   isAccessTokenExpired,
-} from "./auth-server";
+} from "@/src/lib/auth-server";
 
 export type SessionResponse = {
   authenticated: boolean;
@@ -45,14 +45,15 @@ export async function getServerAuthContext(): Promise<{
     return { session, currentUser: null };
   }
 
-  const meRes = await fetch(`${AUTH_SERVER_BASE_URL}/api/users/me`, {
-    headers: {
-      Authorization: `Bearer ${tokens.accessToken}`,
-    },
-    cache: "no-store",
-  });
-  const currentUser = meRes.ok
-    ? ((await meRes.json()) as CurrentUserResponse)
-    : null;
+  let currentUser: CurrentUserResponse | null = null;
+  try {
+    const meRes = await fetch(`${AUTH_SERVER_BASE_URL}/api/users/me`, {
+      headers: { Authorization: `Bearer ${tokens.accessToken}` },
+      cache: "no-store",
+    });
+    if (meRes.ok) currentUser = (await meRes.json()) as CurrentUserResponse;
+  } catch {
+    // auth server unreachable — layout renders with empty permissions
+  }
   return { session, currentUser };
 }

@@ -62,14 +62,23 @@ async function forward(
     init.body = await request.arrayBuffer();
   }
 
-  let upstream = await fetch(url, init);
+  let upstream: Response;
+  try {
+    upstream = await fetch(url, init);
+  } catch {
+    return NextResponse.json({ error: "Backend unreachable" }, { status: 503 });
+  }
 
   if (upstream.status === 401 && !refreshed && tokens.refreshToken) {
     refreshedPayload = await refreshWithToken(tokens.refreshToken);
     if (refreshedPayload) {
       (init.headers as Record<string, string>).Authorization =
         `Bearer ${refreshedPayload.access_token}`;
-      upstream = await fetch(url, init);
+      try {
+        upstream = await fetch(url, init);
+      } catch {
+        return NextResponse.json({ error: "Backend unreachable" }, { status: 503 });
+      }
       refreshed = true;
     }
   }

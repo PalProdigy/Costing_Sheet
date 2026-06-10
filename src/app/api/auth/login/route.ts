@@ -41,8 +41,9 @@ export async function GET(request: Request): Promise<NextResponse> {
   authorizeUrl.searchParams.set("state", state);
   if (prompt) authorizeUrl.searchParams.set("prompt", prompt);
 
+  const secure = process.env.NODE_ENV === "production";
   const response = NextResponse.redirect(authorizeUrl);
-  response.cookies.set(STATE_COOKIE, state, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 10 });
-  response.cookies.set(VERIFIER_COOKIE, codeVerifier, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 10 });
+  response.cookies.set(STATE_COOKIE, state, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 10, secure });
+  response.cookies.set(VERIFIER_COOKIE, codeVerifier, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 10, secure });
   return response;
 }

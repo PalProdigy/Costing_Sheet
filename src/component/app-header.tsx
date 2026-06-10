@@ -4,17 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { NavIcon } from "./nav-icon";
 import { NameIcon } from "./name-icon";
 import Image from "next/image";
-
-const USER = {
-  name: "Rifat Hridoy",
-  email: "rifat.hridoy@nhqdist.com",
-  role: "Finance Officer",
-  badge: "Approver",
-};
+import { useAuth } from "@/src/context/auth-context";
 
 export function Header() {
   const [profileOpen, setProfileOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const { user } = useAuth();
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -28,6 +24,25 @@ export function Header() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      const res = await fetch("/api/auth/logout", { method: "POST" });
+      if (res.ok) {
+        const data = (await res.json()) as { logoutUrl?: string };
+        window.location.href = data.logoutUrl ?? "/api/auth/login";
+      } else {
+        window.location.href = "/api/auth/login";
+      }
+    } catch {
+      window.location.href = "/api/auth/login";
+    }
+  }
+
+  const displayName = user?.name ?? "Loading...";
+  const displayEmail = user?.email ?? "";
+  const displayRole = user?.roleName ?? "";
 
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-[linear-gradient(180deg,rgba(255,253,249,0.98),rgba(255,253,249,0.9))] px-4 backdrop-blur md:px-6">
@@ -60,20 +75,22 @@ export function Header() {
               onClick={() => setProfileOpen((v) => !v)}
               className="flex items-center gap-3 rounded-xl border border-line bg-surface px-2.5 py-1.5 shadow-[0_14px_24px_-20px_rgba(15,45,78,0.45)] transition hover:border-line-strong"
             >
-              <NameIcon name={USER.name} size="sm" />
+              <NameIcon name={displayName} size="sm" />
 
               <div className="hidden sm:flex flex-col leading-tight text-left">
                 <span className="text-[12.5px] font-semibold text-ink">
-                  {USER.name}
+                  {displayName}
                 </span>
                 <span className="text-[10px] uppercase tracking-wider text-mute">
-                  {USER.role}
+                  {displayRole}
                 </span>
               </div>
 
-              <span className="hidden sm:inline-flex items-center rounded-full bg-teal-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-teal">
-                {USER.badge}
-              </span>
+              {displayRole && (
+                <span className="hidden sm:inline-flex items-center rounded-full bg-teal-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-teal">
+                  {displayRole}
+                </span>
+              )}
 
               <svg
                 viewBox="0 0 16 16"
@@ -101,20 +118,24 @@ export function Header() {
                 >
                   <div className="flex items-center gap-3">
                     <NameIcon
-                      name={USER.name}
+                      name={displayName}
                       size="lg"
                       className="rounded-xl ring-2 ring-white/20"
                     />
                     <div className="flex min-w-0 flex-col gap-1">
                       <span className="text-[13px] font-semibold text-white leading-tight">
-                        {USER.name}
+                        {displayName}
                       </span>
-                      <span className="text-[11px] text-white/55 leading-tight truncate">
-                        {USER.email}
-                      </span>
-                      <span className="mt-0.5 inline-flex w-fit items-center rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-white/80">
-                        {USER.badge}
-                      </span>
+                      {displayEmail && (
+                        <span className="text-[11px] text-white/55 leading-tight truncate">
+                          {displayEmail}
+                        </span>
+                      )}
+                      {displayRole && (
+                        <span className="mt-0.5 inline-flex w-fit items-center rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-white/80">
+                          {displayRole}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -129,7 +150,7 @@ export function Header() {
                     <path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12.735 14c.618 0 1.093-.561.872-1.139a6.002 6.002 0 0 0-11.215 0c-.22.578.254 1.139.872 1.139h9.47Z" />
                   </svg>
                   <span className="text-[11px] text-mute">
-                    {USER.role} · NHQ Distributions
+                    {displayRole} · NHQ Distributions
                   </span>
                 </div>
 
@@ -137,8 +158,9 @@ export function Header() {
                 <div className="p-2">
                   <button
                     type="button"
-                    onClick={() => setProfileOpen(false)}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[12.5px] font-medium text-danger transition-colors hover:bg-danger-soft"
+                    onClick={handleSignOut}
+                    disabled={signingOut}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[12.5px] font-medium text-danger transition-colors hover:bg-danger-soft disabled:opacity-50"
                   >
                     <svg
                       viewBox="0 0 20 20"
@@ -156,7 +178,7 @@ export function Header() {
                         clipRule="evenodd"
                       />
                     </svg>
-                    Sign Out
+                    {signingOut ? "Signing out…" : "Sign Out"}
                   </button>
                 </div>
               </div>

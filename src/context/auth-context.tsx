@@ -13,6 +13,7 @@ type AuthStatus = "loading" | "authenticated" | "unauthenticated";
 type AuthUser = {
   id?: string;
   name?: string;
+  email?: string;
   role?: string;
   roleName?: string;
 };
@@ -53,16 +54,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const meRes = await fetch("/api/proxy/users/me");
+      if (meRes.status === 401) {
+        setState({ status: "unauthenticated" });
+        setUser(null);
+        return;
+      }
       if (meRes.ok) {
         const me = (await meRes.json()) as {
           id: string;
           name: string;
+          email: string;
           roleId: string;
           roleName: string;
         };
         setUser({
           id: me.id,
           name: me.name,
+          email: me.email,
           role: me.roleId,
           roleName: me.roleName,
         });
