@@ -1,7 +1,10 @@
 {
   "permissions": {
     "allow": [
-      "Bash(Get-ChildItem *)"
+      "Bash(Get-ChildItem *)",
+      "Bash(cp \"C:/Users/SiddharthoPal/costing_sheet/src/context/permission-context.ts\" \"C:/Users/SiddharthoPal/costing_sheet/src/context/permission-context.tsx\")",
+      "Bash(cp \"C:/Users/SiddharthoPal/costing_sheet/src/context/auth-context.ts\" \"C:/Users/SiddharthoPal/costing_sheet/src/context/auth-context.tsx\")",
+      "Bash(rm \"C:/Users/SiddharthoPal/costing_sheet/src/context/permission-context.ts\" \"C:/Users/SiddharthoPal/costing_sheet/src/context/auth-context.ts\")"
     ]
   }
 }

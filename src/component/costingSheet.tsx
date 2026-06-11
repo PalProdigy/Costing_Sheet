@@ -1,18 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import * as XLSX from "xlsx";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { apiGetEntries, apiDeleteEntry, apiGetParams } from "@/src/lib/api";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
-
-interface Params {
-  taxRate: number;
-  aitRate: number;
-  vatRate: number;
-  usdToTk: number;
-  targetTopLine: number;
-  targetBottomLine: number;
-}
 
 interface BomItem {
   sl: number;
@@ -22,8 +14,9 @@ interface BomItem {
   totalPrice: number;
 }
 
-interface Row {
+interface SavedEntry {
   id: number;
+  savedAt: string;
   poRefNo: string;
   poPlaceDate: string;
   oemRefNo: string;
@@ -35,7 +28,6 @@ interface Row {
   invoiceNo: string;
   clientName: string;
   saleValue: number;
-  bom: string;
   bomOemName: string;
   bomSolutionName: string;
   bomItems: BomItem[];
@@ -44,9 +36,6 @@ interface Row {
   promoDisti: number;
   amcService: number;
   installation: number;
-}
-
-interface Derived {
   buyValueTaka: number;
   vatAmount: number;
   taxAmount: number;
@@ -59,743 +48,777 @@ interface Derived {
   netMarginPct: number;
 }
 
-// ── Calculations ───────────────────────────────────────────────────────────────
-
-function derive(row: Row, p: Params): Derived {
-  const buyValueTaka      = row.buyValueUSD * p.usdToTk;
-  const vatAmount         = row.saleValue * p.vatRate;
-  const taxAmount         = row.saleValue * p.taxRate;
-  const aitAmount         = row.saleValue * p.aitRate;
-  const saleWithoutAllTax = row.saleValue - vatAmount - taxAmount - aitAmount;
-  const aitForPurchases   = buyValueTaka * p.aitRate;
-  const netSaleValue      = saleWithoutAllTax - aitForPurchases;
-  const netCost           =
-    buyValueTaka + row.promoCommitment + row.promoDisti +
-    row.amcService + row.installation;
-  const netMargin    = netSaleValue - netCost;
-  const netMarginPct = netSaleValue !== 0 ? (netMargin / netSaleValue) * 100 : 0;
-  return {
-    buyValueTaka, vatAmount, taxAmount, aitAmount,
-    saleWithoutAllTax, aitForPurchases, netSaleValue,
-    netCost, netMargin, netMarginPct,
+interface StoredData {
+  params: {
+    taxRate: number;
+    aitRate: number;
+    vatRate: number;
+    usdToTk: number;
+   
   };
+  entries: SavedEntry[];
 }
 
-function fmt(n: number, decimals = 2) {
-  return n.toLocaleString("en-BD", {
+const STORAGE_KEY = "nhq_costing_sheet";
+
+// ── Utilities ──────────────────────────────────────────────────────────────────
+
+function fmt(n: number | undefined | null, decimals = 2) {
+  return (n ?? 0).toLocaleString("en-BD", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   });
 }
 
-function bomTotal(items: BomItem[]) {
-  return items.reduce((s, i) => s + i.totalPrice, 0);
+function fmtCompact(n: number): string {
+  const abs = Math.abs(n);
+  const sign = n < 0 ? "-" : "";
+  if (abs >= 10_000_000) return `${sign}${fmt(abs / 10_000_000, 2)} Cr`;
+  if (abs >= 100_000) return `${sign}${fmt(abs / 100_000, 2)} L`;
+  return `${sign}${fmt(abs, 0)}`;
 }
 
-const emptyBomItem = (sl: number): BomItem => ({
-  sl, description: "", qty: 1, unitPrice: 0, totalPrice: 0,
-});
+function formatDate(iso: string): string {
+  try {
+    return new Date(iso).toLocaleDateString("en-BD", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  } catch {
+    return iso;
+  }
+}
 
-const emptyRow = (id: number): Row => ({
-  id, poRefNo: "", poPlaceDate: "", oemRefNo: "", disti: "",
-  principle: "", acManager: "", type: "", product: "",
-  invoiceNo: "", clientName: "",
-  saleValue: 0, bom: "", bomOemName: "", bomSolutionName: "", bomItems: [],
-  buyValueUSD: 0, promoCommitment: 0, promoDisti: 0, amcService: 0, installation: 0,
-});
+// ── KPI Card ───────────────────────────────────────────────────────────────────
 
-const DEFAULT_PARAMS: Params = {
-  taxRate: 0.05, aitRate: 0.03, vatRate: 0.1,
-  usdToTk: 135, targetTopLine: 0, targetBottomLine: 0,
-};
-
-const STORAGE_KEY = "nhq_costing_sheet";
-
-// ── Shared sub-components ──────────────────────────────────────────────────────
-
-function InputField({
-  label, value, onChange, type = "text", placeholder = "", accent = "blue",
+function KpiCard({
+  label,
+  value,
+  sub,
+  badgeColor,
+  children,
 }: {
-  label: string; value: string | number; onChange: (v: string) => void;
-  type?: string; placeholder?: string; accent?: string;
+  label: string;
+  value: string;
+  sub?: string;
+  badgeColor: string;
+  children: React.ReactNode;
 }) {
-  const ring: Record<string, string> = {
-    blue:   "focus:border-blue-400   focus:ring-blue-100",
-    teal:   "focus:border-teal-400   focus:ring-teal-100",
-    amber:  "focus:border-amber-400  focus:ring-amber-100",
-    orange: "focus:border-orange-400 focus:ring-orange-100",
-    slate:  "focus:border-slate-400  focus:ring-slate-100",
-  };
   return (
-    <div className="flex flex-col gap-1">
-      <label className="text-[10px] font-bold uppercase tracking-widest text-slate-600">{label}</label>
-      <input
-        type={type} placeholder={placeholder}
-        value={value === 0 && type === "number" ? "" : value}
-        onChange={(e) => onChange(e.target.value)}
-        className={`w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none transition-all focus:ring-2 ${ring[accent] ?? ring.blue} placeholder:text-slate-400`}
-      />
-    </div>
-  );
-}
-
-function CalcChip({ label, value, variant = "sky" }: {
-  label: string; value: string;
-  variant?: "sky" | "orange" | "emerald" | "red" | "amber";
-}) {
-  const styles = {
-    sky:     "bg-sky-50   border-sky-200   text-sky-700",
-    orange:  "bg-orange-50  border-orange-200  text-orange-700",
-    emerald: "bg-emerald-50 border-emerald-200 text-emerald-700",
-    red:     "bg-red-50   border-red-200   text-red-600",
-    amber:   "bg-amber-50  border-amber-200  text-amber-700",
-  };
-  return (
-    <div className="flex flex-col gap-1">
-      <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500">{label}</label>
-      <div className={`rounded-lg border px-3 py-2 text-xs font-bold text-right tabular-nums ${styles[variant]}`}>
-        {value}
+    <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-5 py-4 flex flex-col gap-3">
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+          {label}
+        </span>
+        <div
+          className={`w-7 h-7 rounded-xl ${badgeColor} flex items-center justify-center`}
+        >
+          {children}
+        </div>
+      </div>
+      <div>
+        <div className="text-2xl font-black text-slate-800 tabular-nums leading-tight">
+          {value}
+        </div>
+        {sub && <div className="text-[10px] text-slate-400 mt-1">{sub}</div>}
       </div>
     </div>
   );
 }
 
-function SectionLabel({ color, children }: { color: string; children: React.ReactNode }) {
+// ── Margin Bar ─────────────────────────────────────────────────────────────────
+
+function MarginBar({ pct }: { pct: number }) {
+  const clamped = Math.max(-100, Math.min(100, pct));
+  const isNeg = clamped < 0;
+  const width = Math.abs(clamped);
   return (
-    <div className="flex items-center gap-2 mb-3">
-      <span className={`w-1 h-4 rounded-full ${color}`} />
-      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-800">{children}</span>
+    <div className="flex items-center gap-2">
+      <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+        <div
+          className={`h-full rounded-full ${isNeg ? "bg-red-400" : "bg-emerald-400"}`}
+          style={{ width: `${width}%` }}
+        />
+      </div>
+      <span
+        className={`text-xs font-bold tabular-nums min-w-[46px] text-right ${isNeg ? "text-red-600" : "text-emerald-600"}`}
+      >
+        {fmt(pct, 1)}%
+      </span>
     </div>
   );
 }
 
-// ── BOM Modal ──────────────────────────────────────────────────────────────────
+// ── Empty State ────────────────────────────────────────────────────────────────
 
-function BomModal({
-  initial,
-  onConfirm,
-  onClose,
-}: {
-  initial: { bom: string; bomOemName: string; bomSolutionName: string; bomItems: BomItem[] };
-  onConfirm: (bom: string, items: BomItem[], oemName: string, solutionName: string) => void;
-  onClose: () => void;
-}) {
-  const [fileName, setFileName]         = useState(initial.bom);
-  const [oemName, setOemName]           = useState(initial.bomOemName);
-  const [solutionName, setSolutionName] = useState(initial.bomSolutionName);
-  const [items, setItems]               = useState<BomItem[]>(
-    initial.bomItems.length ? initial.bomItems : [emptyBomItem(1)],
+function EmptyState() {
+  return (
+    <div className="flex flex-col items-center justify-center py-20 gap-5">
+      <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          className="w-8 h-8 text-slate-400"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+        </svg>
+      </div>
+      <div className="text-center">
+        <h3 className="text-sm font-bold text-slate-700 mb-1">
+          No entries yet
+        </h3>
+        <p className="text-xs text-slate-400 max-w-xs">
+          Create your first costing sheet entry. All saved entries will appear
+          here with full analytics.
+        </p>
+      </div>
+      <Link
+        href="/costing_sheet_form"
+        className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-sm px-5 py-2.5 rounded-xl font-semibold transition-all shadow-sm"
+      >
+        <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+          <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
+        </svg>
+        New Costing Entry
+      </Link>
+    </div>
   );
-  const [isDragging, setIsDragging] = useState(false);
-  const [parseError, setParseError] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+}
 
-  const nextSl = items.length ? Math.max(...items.map((i) => i.sl)) + 1 : 1;
+// ── Main Dashboard ─────────────────────────────────────────────────────────────
 
-  const parseFile = useCallback(async (file: File) => {
-    setParseError(null);
-    try {
-      const buffer = await file.arrayBuffer();
-      const wb = XLSX.read(buffer, { type: "buffer" });
-      const sheetName =
-        wb.SheetNames.find((n) => n.toLowerCase() === "bom") ?? wb.SheetNames[0];
-      const ws = wb.Sheets[sheetName];
-      const raw = XLSX.utils.sheet_to_json<(string | number)[]>(ws, { header: 1, defval: "" });
-
-      let headerIdx = -1;
-      for (let i = 0; i < raw.length; i++) {
-        const row = raw[i].map((c) => String(c).toLowerCase().trim());
-        if (
-          row.some((c) => c.includes("description") || c.includes("desc")) &&
-          row.some((c) => c.includes("qty") || c.includes("quantity"))
-        ) { headerIdx = i; break; }
-      }
-
-      if (headerIdx === -1) {
-        setParseError(`No header row found in sheet "${sheetName}". Fill manually.`);
-        setFileName(file.name);
-        return;
-      }
-
-      const headers = raw[headerIdx].map((c) => String(c).toLowerCase().trim());
-      const col = (kw: string) => headers.findIndex((h) => h.includes(kw));
-      const iDesc = col("desc"); const iQty = col("qty");
-      const iUnit = col("unit"); const iTotal = col("total");
-
-      const parsed: BomItem[] = [];
-      for (let r = headerIdx + 1; r < raw.length; r++) {
-        const cells = raw[r];
-        const desc = String(cells[iDesc] ?? "").trim();
-        if (!desc) continue;
-        const qty   = Number(cells[iQty]  ?? 0) || 0;
-        const unit  = Number(cells[iUnit] ?? 0) || 0;
-        const total = iTotal >= 0 && Number(cells[iTotal]) ? Number(cells[iTotal]) : qty * unit;
-        parsed.push({ sl: parsed.length + 1, description: desc, qty, unitPrice: unit, totalPrice: total });
-      }
-
-      if (!parsed.length) {
-        setParseError(`Sheet "${sheetName}" had no data rows.`);
-        setFileName(file.name);
-        return;
-      }
-      setItems(parsed);
-      setFileName(file.name);
-    } catch {
-      setParseError("Could not read this file. Make sure it is a valid .xlsx file.");
-    }
-  }, []);
-
-  function handleFiles(files: FileList | null) {
-    if (!files?.length) return;
-    parseFile(files[0]);
-  }
-
-  function updateItem(sl: number, patch: Partial<BomItem>) {
-    setItems((prev) =>
-      prev.map((item) => {
-        if (item.sl !== sl) return item;
-        const updated = { ...item, ...patch };
-        if ("qty" in patch || "unitPrice" in patch) {
-          updated.totalPrice = updated.qty * updated.unitPrice;
-        }
-        return updated;
-      }),
-    );
-  }
-
-  function addItem() {
-    setItems((prev) => [...prev, emptyBomItem(nextSl)]);
-  }
-
-  function removeItem(sl: number) {
-    setItems((prev) => prev.filter((i) => i.sl !== sl));
-  }
-
-  const grandTotal = bomTotal(items);
+export default function CostingSheetDashboard() {
+  const [data, setData] = useState<StoredData | null>(null);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [onClose]);
+    async function loadEntries() {
+      try {
+        const [entries, backendParams] = await Promise.all([
+          apiGetEntries(),
+          apiGetParams().catch(() => null),
+        ]);
+        console.log("entries", entries);
+        console.log("backendParams", backendParams);
+        // Prefer backend params; fall back to localStorage cache
+        const localRaw = (() => {
+          try {
+            return JSON.parse(
+              localStorage.getItem(STORAGE_KEY) || "{}",
+            ) as StoredData;
+          } catch {
+            return null;
+          }
+        })();
+        const params = backendParams ?? localRaw?.params ?? {
+          taxRate: 0.05,
+          aitRate: 0.03,
+          vatRate: 0.1,
+          usdToTk: 135,
+         
+        };
+        setData({ params, entries });
+        // Sync backend data into localStorage
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ params, entries }));
+      } catch {
+        // Backend unavailable — fall back to localStorage
+        setLoadError("Could not reach backend. Showing locally cached data.");
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) setData(JSON.parse(raw) as StoredData);
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    loadEntries();
+  }, []);
+
+  async function deleteEntry(id: number) {
+    try {
+      await apiDeleteEntry(id);
+    } catch {
+      // If backend delete fails, still remove locally
+    }
+    setData((prev) => {
+      if (!prev) return prev;
+      const updated: StoredData = {
+        ...prev,
+        entries: prev.entries.filter((e) => e.id !== id),
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      return updated;
+    });
+  }
+
+  const entries = data?.entries ?? [];
+  const params = data?.params;
+
+  const totalSale = entries.reduce((s, e) => s + e.saleValue, 0);
+  const totalNetMargin = entries.reduce((s, e) => s + e.netMargin, 0);
+  const avgMarginPct = entries.length
+    ? entries.reduce((s, e) => s + e.netMarginPct, 0) / entries.length
+    : 0;
+  const totalBuyUSD = entries.reduce(
+    (s, e) => s + (e.buyValueUSD ?? e.buyValueUsd ?? 0),
+    0,
+  );
+  const totalBuyTK = entries.reduce((s, e) => s + e.buyValueTaka, 0);
+  const totalOpEx = entries.reduce(
+    (s, e) =>
+      s + e.promoCommitment + e.promoDisti + e.amcService + e.installation,
+    0,
+  );
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-    >
-      <div className="bg-slate-50 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
-
-        {/* Modal header */}
-        <div className="flex items-center justify-between px-5 py-2 bg-slate-800 shrink-0">
-          <div className="flex items-center gap-3">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="w-5 h-5 text-white/70">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z" />
-              <path d="M14 2v6h6M9 13h6M9 17h4" />
+    <div className="min-h-screen bg-slate-50 text-slate-800">
+      <div className="max-w-7xl mx-auto px-4 py-3 space-y-4">
+        {/* Page Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-xl font-semibold text-slate-700 tracking-tight uppercase">
+              Dashboard
+            </h1>
+            <p className="text-xs text-slate-400 mt-0.5">
+              {entries.length} total entr{entries.length === 1 ? "y" : "ies"} ·
+              Overview
+            </p>
+          </div>
+          <Link
+            href="/costing_sheet_form"
+            className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-sm px-5 py-2.5 rounded-xl font-semibold transition-all shadow-sm"
+          >
+            <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+              <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
             </svg>
-            <div>
-              <h2 className="text-sm font-bold text-white">Bill of Materials (BOM)</h2>
-              {fileName && <p className="text-[10px] text-white/50 truncate max-w-xs">{fileName}</p>}
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => fileRef.current?.click()}
-              onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={(e) => { e.preventDefault(); setIsDragging(false); handleFiles(e.dataTransfer.files); }}
-              className={`flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1.5 rounded-lg transition-all ${
-                isDragging
-                  ? "bg-blue-500 text-white"
-                  : "bg-white/10 text-white/70 hover:bg-white/20 hover:text-white"
-              }`}
-            >
-              <svg viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5">
-                <path d="M9.25 13.25a.75.75 0 0 0 1.5 0V4.636l2.955 3.129a.75.75 0 0 0 1.09-1.03l-4.25-4.5a.75.75 0 0 0-1.09 0l-4.25 4.5a.75.75 0 1 0 1.09 1.03L9.25 4.636v8.614Z" />
-                <path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z" />
-              </svg>
-              Import from Excel
-            </button>
-            <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={(e) => handleFiles(e.target.files)} />
-            <button
-              onClick={onClose}
-              className="w-7 h-7 flex items-center justify-center rounded-full bg-white/10 text-white/60 hover:bg-red-500 hover:text-white transition-all text-sm font-bold"
-            >✕</button>
-          </div>
+            New Entry
+          </Link>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-3 space-y-2">
+        {/* Backend error banner */}
+        {loadError && (
+          <div className="flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-medium border bg-amber-50 border-amber-200 text-amber-800">
+            <span>{loadError}</span>
+            <button
+              onClick={() => setLoadError(null)}
+              className="shrink-0 text-lg leading-none opacity-50 hover:opacity-100 transition-opacity"
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
-          {parseError && (
-            <div className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2.5">
-              <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-amber-500 shrink-0 mt-0.5">
-                <path fillRule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495ZM10 5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 10 5Zm0 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clipRule="evenodd" />
+        {/* KPI Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <KpiCard
+            label="Total Entries"
+            value={String(entries.length)}
+            sub="saved costing sheets"
+            badgeColor="bg-slate-700"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              className="w-3.5 h-3.5 text-white"
+            >
+              <path
+                fillRule="evenodd"
+                d="M4.5 2A1.5 1.5 0 0 0 3 3.5v13A1.5 1.5 0 0 0 4.5 18h11a1.5 1.5 0 0 0 1.5-1.5V7.621a1.5 1.5 0 0 0-.44-1.06l-4.12-4.122A1.5 1.5 0 0 0 11.378 2H4.5Zm5 5a.75.75 0 0 1 .75.75v2.69l.97-.97a.75.75 0 1 1 1.06 1.06l-2.25 2.25a.75.75 0 0 1-1.06 0L6.72 11.53a.75.75 0 1 1 1.06-1.06l.97.97V7.75A.75.75 0 0 1 9.5 7Z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </KpiCard>
+
+          <KpiCard
+            label="Total Sale Value"
+            value={`৳ ${fmtCompact(totalSale)}`}
+            sub={`${fmt(totalSale, 0)} TK`}
+            badgeColor="bg-teal-600"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              className="w-3.5 h-3.5 text-white"
+            >
+              <path
+                fillRule="evenodd"
+                d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM8.732 6.232a2.5 2.5 0 0 1 3.536 0 .75.75 0 1 0 1.06-1.06A4 4 0 0 0 6.5 8v.165c-.321.083-.5.224-.5.585 0 .317.232.523.704.625l.296.07V11.5c-.32.084-.5.224-.5.584 0 .317.232.523.704.626L7.5 12.8V13a.75.75 0 0 0 1.5 0v-.168c.26-.08.487-.196.676-.35a2.5 2.5 0 0 0 .82-3.18A.75.75 0 0 0 9 9.5h-.5v-1.5H9a.75.75 0 0 0 0-1.5h-.5V6a.75.75 0 0 0-1.5 0v.232h.732Z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </KpiCard>
+
+          <KpiCard
+            label="Total Net Margin"
+            value={`৳ ${fmtCompact(totalNetMargin)}`}
+            sub={`${fmt(totalNetMargin, 0)} TK`}
+            badgeColor={totalNetMargin >= 0 ? "bg-emerald-600" : "bg-red-500"}
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              className="w-3.5 h-3.5 text-white"
+            >
+              <path
+                fillRule="evenodd"
+                d="M12.577 4.878a.75.75 0 0 1 .919-.53l4.78 1.281a.75.75 0 0 1 .531.919l-1.281 4.78a.75.75 0 0 1-1.449-.387l.81-3.022a19.407 19.407 0 0 0-5.594 5.203.75.75 0 0 1-1.139.093L7 10.06l-4.72 4.72a.75.75 0 0 1-1.06-1.061l5.25-5.25a.75.75 0 0 1 1.06 0l3.074 3.073a20.923 20.923 0 0 1 5.545-4.931l-3.042-.815a.75.75 0 0 1-.53-.918Z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </KpiCard>
+
+          <KpiCard
+            label="Avg Margin %"
+            value={`${fmt(avgMarginPct, 1)}%`}
+            sub="across all entries"
+            badgeColor={avgMarginPct >= 0 ? "bg-blue-600" : "bg-red-500"}
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              className="w-3.5 h-3.5 text-white"
+            >
+              <path d="M15.5 2A1.5 1.5 0 0 0 14 3.5v13a1.5 1.5 0 0 0 3 0v-13A1.5 1.5 0 0 0 15.5 2ZM9.5 6A1.5 1.5 0 0 0 8 7.5v9a1.5 1.5 0 0 0 3 0v-9A1.5 1.5 0 0 0 9.5 6ZM3.5 10A1.5 1.5 0 0 0 2 11.5v5a1.5 1.5 0 0 0 3 0v-5A1.5 1.5 0 0 0 3.5 10Z" />
+            </svg>
+          </KpiCard>
+
+          <KpiCard
+            label="Total Buy (USD)"
+            value={`$ ${fmtCompact(totalBuyUSD)}`}
+            sub={`≈ ৳ ${fmtCompact(totalBuyTK)}`}
+            badgeColor="bg-amber-500"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              className="w-3.5 h-3.5 text-white"
+            >
+              <path
+                fillRule="evenodd"
+                d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM8.798 7.45c.512-.67 1.135-.95 1.702-.95s1.19.28 1.702.95a.75.75 0 0 0 1.192-.91C12.637 5.55 11.596 5 10.5 5s-2.137.55-2.894 1.54A5.205 5.205 0 0 0 6.59 8H5.25a.75.75 0 0 0 0 1.5h1.064a5.41 5.41 0 0 0 0 1H5.25a.75.75 0 0 0 0 1.5h1.338c.183.528.442 1.023.778 1.46C8.363 14.45 9.404 15 10.5 15s2.137-.55 2.894-1.54a.75.75 0 0 0-1.192-.91c-.512.67-1.135.95-1.702.95s-1.19-.28-1.702-.95a3.505 3.505 0 0 1-.547-.05H11.25a.75.75 0 0 0 0-1.5H8.09a3.77 3.77 0 0 1 0-1h3.16a.75.75 0 0 0 0-1.5H8.25a3.505 3.505 0 0 1 .548-.05Z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </KpiCard>
+
+          <KpiCard
+            label="Total Op. Expenses"
+            value={`৳ ${fmtCompact(totalOpEx)}`}
+            sub={`${fmt(totalOpEx, 0)} TK`}
+            badgeColor="bg-orange-500"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              className="w-3.5 h-3.5 text-white"
+            >
+              <path
+                fillRule="evenodd"
+                d="M4 4a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2V6h10a2 2 0 0 0-2-2H4Zm2 6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-4Zm6 4a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </KpiCard>
+        </div>
+
+        {/* Entries Table */}
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-3 bg-slate-800">
+            <div className="flex items-center gap-3">
+              <svg
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                className="w-4 h-4 text-white/60"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M.99 5.24A2.25 2.25 0 0 1 3.25 3h13.5A2.25 2.25 0 0 1 19.01 5.24l.527 10.68c.028.583-.46 1.08-1.044 1.08H1.507c-.584 0-1.072-.497-1.044-1.08L.99 5.24Zm1.5.01L2 15.75h16l-.493-10.5H2.489Zm5.761-4.257a.75.75 0 0 1 .99 0L11.24 3H8.76L7.25 1.493Z"
+                  clipRule="evenodd"
+                />
               </svg>
-              <p className="text-xs text-amber-700">{parseError}</p>
+              <h2 className="text-sm font-bold text-white">All Entries</h2>
+              {entries.length > 0 && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-white/60">
+                  {entries.length}
+                </span>
+              )}
             </div>
-          )}
-
-          {/* BOM Details */}
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-3 py-2">
-            <SectionLabel color="bg-blue-500">BOM Details</SectionLabel>
-            <div className="grid grid-cols-2 gap-3">
-              <InputField
-                label="OEM / Product Name"
-                value={oemName}
-                onChange={setOemName}
-                placeholder="e.g. Cisco, HPE, Dell"
-                accent="blue"
-              />
-              <InputField
-                label="Solution Name"
-                value={solutionName}
-                onChange={setSolutionName}
-                placeholder="e.g. Network Refresh Phase 1"
-                accent="blue"
-              />
-            </div>
+            {entries.length > 0 && (
+              <p className="text-[10px] text-white/40">
+                Click a row to expand details
+              </p>
+            )}
           </div>
 
-          {/* BOM Items */}
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-3 py-2">
-            <div className="flex items-center justify-between mb-1">
-              <div className="flex items-center gap-2">
-                <span className="w-1 h-4 rounded-full bg-teal-500" />
-                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-700">
-                  Items ({items.length})
-                </span>
-              </div>
-              <button
-                onClick={addItem}
-                className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-xs px-3.5 py-1.5 rounded-lg font-semibold transition-all shadow-sm"
-              >
-                <span className="text-sm leading-none font-bold">+</span> Add New Row
-              </button>
-            </div>
-
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
+          {entries.length === 0 ? (
+            <EmptyState />
+          ) : (
+            <div className="overflow-x-auto">
               <table className="w-full border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-800 text-white">
-                    <th className="px-3 py-2.5 text-center font-semibold w-10">#</th>
-                    <th className="px-3 py-2.5 text-left font-semibold">Description</th>
-                    <th className="px-3 py-2.5 text-right font-semibold w-20">Qty</th>
-                    <th className="px-3 py-2.5 text-right font-semibold w-32">Unit Price (TK)</th>
-                    <th className="px-3 py-2.5 text-right font-semibold w-32">Total Price (TK)</th>
-                    <th className="px-3 py-2.5 w-8" />
+                  <tr className="border-b border-slate-100 bg-slate-50">
+                    <th className="px-4 py-3 text-center font-semibold text-slate-400 w-10">
+                      #
+                    </th>
+                    <th className="px-4 py-3 text-left font-semibold text-slate-500">
+                      Client
+                    </th>
+                    <th className="px-4 py-3 text-left font-semibold text-slate-500">
+                      Product / Type
+                    </th>
+                    <th className="px-4 py-3 text-left font-semibold text-slate-500">
+                      Distributor
+                    </th>
+                    <th className="px-4 py-3 text-right font-semibold text-slate-500">
+                      Sale Value (TK)
+                    </th>
+                    <th className="px-4 py-3 text-right font-semibold text-slate-500">
+                      Buy (USD)
+                    </th>
+                    <th className="px-4 py-3 text-right font-semibold text-slate-500">
+                      Net Margin (TK)
+                    </th>
+                    <th className="px-4 py-3 font-semibold text-slate-500 min-w-[140px]">
+                      Margin %
+                    </th>
+                    <th className="px-4 py-3 text-left font-semibold text-slate-500">
+                      Saved
+                    </th>
+                    <th className="px-4 py-3 w-16" />
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map((item, idx) => (
-                    <tr
-                      key={item.sl}
-                      className={`border-b border-slate-100 transition-colors ${idx % 2 === 0 ? "bg-white" : "bg-slate-50"} hover:bg-blue-50/40`}
-                    >
-                      <td className="px-3 py-2 text-slate-600 font-medium text-center">{idx + 1}</td>
-                      <td className="px-2 py-1.5">
-                        <input
-                          className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-slate-800 outline-none transition-all focus:border-blue-300 focus:bg-white focus:ring-2 focus:ring-blue-100 placeholder:text-slate-400"
-                          value={item.description}
-                          placeholder="Item description"
-                          onChange={(e) => updateItem(item.sl, { description: e.target.value })}
-                        />
-                      </td>
-                      <td className="px-2 py-1.5">
-                        <input
-                          type="number"
-                          className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-right text-slate-800 outline-none transition-all focus:border-blue-300 focus:bg-white focus:ring-2 focus:ring-blue-100"
-                          value={item.qty || ""}
-                          onChange={(e) => updateItem(item.sl, { qty: Number(e.target.value) })}
-                        />
-                      </td>
-                      <td className="px-2 py-1.5">
-                        <input
-                          type="number"
-                          className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-right text-slate-800 outline-none transition-all focus:border-blue-300 focus:bg-white focus:ring-2 focus:ring-blue-100 placeholder:text-slate-400"
-                          value={item.unitPrice || ""}
-                          placeholder="0.00"
-                          onChange={(e) => updateItem(item.sl, { unitPrice: Number(e.target.value) })}
-                        />
-                      </td>
-                      <td className="px-3 py-2 text-right font-semibold text-teal-700 tabular-nums border border-transparent">
-                        {fmt(item.totalPrice)}
-                      </td>
-                      <td className="px-2 py-2 text-center">
-                        <button
-                          onClick={() => removeItem(item.sl)}
-                          disabled={items.length === 1}
-                          
-                          className="w-5 h-5 rounded-full text-slate-300 hover:bg-red-500 hover:text-white disabled:opacity-25 disabled:cursor-not-allowed transition-all text-[10px] font-bold flex items-center justify-center mx-auto"
-                        >✕</button>
-                      </td>
-                    </tr>
+                  {entries.map((entry, idx) => (
+                    <React.Fragment key={entry.id}>
+                      {/* Main row */}
+                      <tr
+                        className={`border-b border-slate-100 transition-colors cursor-pointer select-none ${
+                          expandedId === entry.id
+                            ? "bg-blue-50/50"
+                            : idx % 2 === 0
+                              ? "bg-white hover:bg-blue-50/30"
+                              : "bg-slate-50/50 hover:bg-blue-50/30"
+                        }`}
+                        onClick={() =>
+                          setExpandedId(
+                            expandedId === entry.id ? null : entry.id,
+                          )
+                        }
+                      >
+                        <td className="px-4 py-3 text-slate-400 font-medium text-center">
+                          {idx + 1}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="font-semibold text-slate-800">
+                            {entry.clientName || "—"}
+                          </div>
+                          {entry.poRefNo && (
+                            <div className="text-[10px] text-slate-400 mt-0.5">
+                              {entry.poRefNo}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="text-slate-700 font-medium">
+                            {entry.product || "—"}
+                          </div>
+                          {entry.type && (
+                            <span className="inline-block mt-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 uppercase tracking-wider">
+                              {entry.type}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">
+                          {entry.disti || "—"}
+                        </td>
+                        <td className="px-4 py-3 text-right font-semibold text-slate-800 tabular-nums">
+                          {fmt(entry.saleValue, 0)}
+                        </td>
+                        <td className="px-4 py-3 text-right font-semibold text-amber-700 tabular-nums">
+                          {fmt(entry.buyValueUSD, 2)}
+                        </td>
+                        <td
+                          className={`px-4 py-3 text-right font-bold tabular-nums ${
+                            entry.netMargin < 0
+                              ? "text-red-600"
+                              : "text-emerald-700"
+                          }`}
+                        >
+                          {fmt(entry.netMargin, 0)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <MarginBar pct={entry.netMarginPct} />
+                        </td>
+                        <td className="px-4 py-3 text-slate-400 whitespace-nowrap">
+                          {formatDate(entry.savedAt)}
+                        </td>
+
+                        <td className="px-3 py-3 text-center">
+                          <div className="flex items-center justify-center gap-1">
+                            <Link
+                              href={`/costing_sheet_view/${entry.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="w-5 h-5 rounded-full text-slate-600 hover:bg-teal-500 hover:text-white transition-all flex items-center justify-center"
+                              title="View details"
+                            >
+                              <svg
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                className="w-5 h-5"
+                              >
+                                <path d="M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" />
+                                <path d="M1.38 8a6.998 6.998 0 0 1 13.24 0 6.998 6.998 0 0 1-13.24 0ZM8 3a5 5 0 1 0 0 10A5 5 0 0 0 8 3Z" />
+                              </svg>
+                            </Link>
+                            <Link
+                              href={`/costing_sheet_form?id=${entry.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="w-5 h-5 rounded-full text-slate-600 hover:bg-blue-500 hover:text-white transition-all flex items-center justify-center"
+                              title="Edit entry"
+                            >
+                              <svg
+                                viewBox="0 0 16 16"
+                                fill="currentColor"
+                                className="w-4 h-4"
+                              >
+                                <path d="M13.488 2.513a1.75 1.75 0 0 0-2.475 0L2.317 11.21a1.75 1.75 0 0 0-.496 1.212v1.328c0 .414.336.75.75.75h1.328a1.75 1.75 0 0 0 1.212-.497l8.697-8.695a1.75 1.75 0 0 0 0-2.475Zm-1.414 1.06a.25.25 0 0 1 .354 0l.987.988a.25.25 0 0 1 0 .354L12 6.327l-1.342-1.341 1.416-1.413ZM3.378 12.13 9.564 5.944l1.341 1.341-6.186 6.187a.25.25 0 0 1-.173.073H3.25v-1.296a.25.25 0 0 1 .073-.173Z" />
+                              </svg>
+                            </Link>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                deleteEntry(entry.id);
+                              }}
+                              className="w-5 h-5 rounded-full text-slate-600 hover:bg-red-500 hover:text-white transition-all flex items-center justify-center"
+                              title="Delete entry"
+                            >
+                              <svg viewBox="0 0 16 16" fill="currentColor" className="w-4 h-4">
+                                <path fillRule="evenodd" d="M5 3.25V4H2.75a.75.75 0 0 0 0 1.5h.3l.815 8.15A1.5 1.5 0 0 0 5.357 15h5.285a1.5 1.5 0 0 0 1.493-1.35l.815-8.15h.3a.75.75 0 0 0 0-1.5H11v-.75A2.25 2.25 0 0 0 8.75 1h-1.5A2.25 2.25 0 0 0 5 3.25Zm2.25-.75a.75.75 0 0 0-.75.75V4h3v-.75a.75.75 0 0 0-.75-.75h-1.5ZM6.05 6a.75.75 0 0 1 .787.713l.275 5.5a.75.75 0 0 1-1.498.075l-.275-5.5A.75.75 0 0 1 6.05 6Zm3.9 0a.75.75 0 0 1 .712.787l-.275 5.5a.75.75 0 0 1-1.498-.075l.275-5.5A.75.75 0 0 1 9.95 6Z" clipRule="evenodd" />
+                              </svg>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+
+                      {/* Expanded detail row */}
+                      {expandedId === entry.id && (
+                        <tr>
+                          <td
+                            colSpan={10}
+                            className="px-6 py-4 bg-blue-50/20 border-b border-slate-100"
+                          >
+                            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+                              {(
+                                [
+                                  ["PO Date", entry.poPlaceDate || "—"],
+                                  ["OEM Ref No", entry.oemRefNo || "—"],
+                                  ["Principle", entry.principle || "—"],
+                                  ["A/C Manager", entry.acManager || "—"],
+                                  ["Invoice No", entry.invoiceNo || "—"],
+                                  [
+                                    "Buy Value (TK)",
+                                    `${fmt(entry.buyValueTaka, 0)} TK`,
+                                  ],
+                                  [
+                                    "VAT Amount",
+                                    `${fmt(entry.vatAmount, 0)} TK`,
+                                  ],
+                                  [
+                                    "Tax / Income Tax",
+                                    `${fmt(entry.taxAmount, 0)} TK`,
+                                  ],
+                                  [
+                                    "AIT on Sale",
+                                    `${fmt(entry.aitAmount, 0)} TK`,
+                                  ],
+                                  [
+                                    "AIT for Purchase",
+                                    `${fmt(entry.aitForPurchases, 0)} TK`,
+                                  ],
+                                  [
+                                    "Net Sale Value",
+                                    `${fmt(entry.netSaleValue, 0)} TK`,
+                                  ],
+                                  ["Net Cost", `${fmt(entry.netCost, 0)} TK`],
+                                ] as [string, string][]
+                              ).map(([label, value]) => (
+                                <div
+                                  key={label}
+                                  className="bg-white rounded-xl border border-slate-100 px-3 py-2"
+                                >
+                                  <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-0.5">
+                                    {label}
+                                  </div>
+                                  <div className="text-xs font-semibold text-slate-700 tabular-nums">
+                                    {value}
+                                  </div>
+                                </div>
+                              ))}
+
+                              {entry.bomItems.length > 0 && (
+                                <div className="col-span-2 bg-white rounded-xl border border-slate-100 px-3 py-2">
+                                  <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-0.5">
+                                    BOM
+                                  </div>
+                                  <div className="text-xs font-semibold text-slate-700">
+                                    {entry.bomOemName && (
+                                      <span>{entry.bomOemName}</span>
+                                    )}
+                                    {entry.bomOemName &&
+                                      entry.bomSolutionName &&
+                                      " · "}
+                                    {entry.bomSolutionName && (
+                                      <span>{entry.bomSolutionName}</span>
+                                    )}
+                                    <span className="text-slate-400 ml-1 font-normal">
+                                      ({entry.bomItems.length} item
+                                      {entry.bomItems.length !== 1 ? "s" : ""})
+                                    </span>
+                                  </div>
+                                </div>
+                              )}
+
+                              {(entry.promoCommitment > 0 ||
+                                entry.promoDisti > 0 ||
+                                entry.amcService > 0 ||
+                                entry.installation > 0) && (
+                                <div className="col-span-2 sm:col-span-4 bg-white rounded-xl border border-slate-100 px-3 py-2">
+                                  <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1.5">
+                                    Operating Expenses
+                                  </div>
+                                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                                    {entry.promoCommitment > 0 && (
+                                      <div>
+                                        <span className="text-slate-400">
+                                          Promo Commit:{" "}
+                                        </span>
+                                        <span className="font-semibold text-slate-700 tabular-nums">
+                                          {fmt(entry.promoCommitment, 0)} TK
+                                        </span>
+                                      </div>
+                                    )}
+                                    {entry.promoDisti > 0 && (
+                                      <div>
+                                        <span className="text-slate-400">
+                                          Promo Disti:{" "}
+                                        </span>
+                                        <span className="font-semibold text-slate-700 tabular-nums">
+                                          {fmt(entry.promoDisti, 0)} TK
+                                        </span>
+                                      </div>
+                                    )}
+                                    {entry.amcService > 0 && (
+                                      <div>
+                                        <span className="text-slate-400">
+                                          AMC Service:{" "}
+                                        </span>
+                                        <span className="font-semibold text-slate-700 tabular-nums">
+                                          {fmt(entry.amcService, 0)} TK
+                                        </span>
+                                      </div>
+                                    )}
+                                    {entry.installation > 0 && (
+                                      <div>
+                                        <span className="text-slate-400">
+                                          Installation:{" "}
+                                        </span>
+                                        <span className="font-semibold text-slate-700 tabular-nums">
+                                          {fmt(entry.installation, 0)} TK
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
                   ))}
                 </tbody>
                 <tfoot>
                   <tr className="bg-slate-800 text-white">
-                    <td colSpan={4} className="px-3 py-2.5 text-xs font-semibold text-right text-white/70">
-                      Grand Total
+                    <td
+                      colSpan={4}
+                      className="px-4 py-3 text-xs font-semibold text-right text-white/50"
+                    >
+                      Totals ({entries.length} entr
+                      {entries.length === 1 ? "y" : "ies"})
                     </td>
-                    <td className="px-3 py-2.5 text-xs font-black text-right text-emerald-400 tabular-nums">
-                      {fmt(grandTotal)}
+                    <td className="px-4 py-3 text-right text-xs font-black tabular-nums">
+                      {fmt(totalSale, 0)}
                     </td>
-                    <td />
+                    <td className="px-4 py-3 text-right text-xs font-black tabular-nums text-amber-300">
+                      {fmt(totalBuyUSD, 2)}
+                    </td>
+                    <td
+                      className={`px-4 py-3 text-right text-xs font-black tabular-nums ${
+                        totalNetMargin < 0 ? "text-red-400" : "text-emerald-400"
+                      }`}
+                    >
+                      {fmt(totalNetMargin, 0)}
+                    </td>
+                    <td
+                      colSpan={3}
+                      className="px-4 py-3 text-[10px] text-white/40"
+                    >
+                      avg {fmt(avgMarginPct, 1)}% margin
+                    </td>
                   </tr>
                 </tfoot>
               </table>
             </div>
-          </div>
+          )}
         </div>
 
-        {/* Modal footer */}
-        <div className="flex items-center justify-between px-5 py-1.5 border-t border-slate-200 bg-white shrink-0">
-          <div className="text-xs text-slate-500">
-            {items.length} item{items.length !== 1 ? "s" : ""} · Total:{" "}
-            <span className="font-semibold text-slate-700">{fmt(grandTotal)} TK</span>
-          </div>
-          <div className="flex gap-3">
-            <button
-              onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800 rounded-xl border border-slate-200 hover:border-slate-300 transition-all"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={() => onConfirm(fileName || "BOM", items, oemName, solutionName)}
-              className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-sm px-5 py-2 rounded-xl font-semibold transition-all shadow-sm"
-            >
-              <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
-                <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clipRule="evenodd" />
-              </svg>
-              Confirm BOM
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ── Row Card ───────────────────────────────────────────────────────────────────
-
-function RowCard({
-  row, idx, params, onUpdate, onDelete, canDelete,
-}: {
-  row: Row; idx: number; params: Params;
-  onUpdate: <K extends keyof Row>(key: K, value: Row[K]) => void;
-  onDelete: () => void; canDelete: boolean;
-}) {
-  const d = derive(row, params);
-  const [bomOpen, setBomOpen] = useState(false);
-
-  const bomLabel = row.bom || "Upload / Edit BOM";
-  const hasBom   = row.bomItems.length > 0;
-
-  return (
-    <>
-      {bomOpen && (
-        <BomModal
-          initial={{ bom: row.bom, bomOemName: row.bomOemName, bomSolutionName: row.bomSolutionName, bomItems: row.bomItems }}
-          onConfirm={(fileName, items, oemName, solutionName) => {
-            onUpdate("bom", fileName);
-            onUpdate("bomItems", items);
-            onUpdate("bomOemName", oemName);
-            onUpdate("bomSolutionName", solutionName);
-            setBomOpen(false);
-          }}
-          onClose={() => setBomOpen(false)}
-        />
-      )}
-
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden hover:shadow-md transition-shadow">
-        {/* Card header */}
-        <div className="flex items-center justify-between px-5 py-3 bg-slate-800">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="w-6 h-6 rounded-full bg-white/10 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
-              {idx + 1}
-            </span>
-            <span className="text-xs font-semibold text-white/80 tracking-wide truncate">
-              {row.clientName || row.product || "New Entry"}
-            </span>
-            {row.type && (
-              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-white/60 uppercase tracking-wider shrink-0">
-                {row.type}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${d.netMarginPct < 0 ? "bg-red-500/20 text-red-300" : "bg-emerald-500/20 text-emerald-300"}`}>
-              {fmt(d.netMarginPct)}% margin
-            </span>
-            {canDelete && (
-              <button onClick={onDelete} className="w-6 h-6 rounded-full bg-white/10 text-white/50 hover:bg-red-500 hover:text-white transition-all text-xs font-bold">✕</button>
-            )}
-          </div>
-        </div>
-
-        <div className="p-5 space-y-5">
-          {/* Deal Information */}
-          <div>
-            <SectionLabel color="bg-slate-500">Deal Information</SectionLabel>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-              <InputField label="PO Ref No"     value={row.poRefNo}    onChange={(v) => onUpdate("poRefNo", v)}    placeholder="PO-2024-001" />
-              <InputField label="PO Place Date" value={row.poPlaceDate} onChange={(v) => onUpdate("poPlaceDate", v)} type="date" />
-              <InputField label="OEM Ref No"    value={row.oemRefNo}   onChange={(v) => onUpdate("oemRefNo", v)}   placeholder="OEM-001" />
-              <InputField label="Distributor"   value={row.disti}      onChange={(v) => onUpdate("disti", v)}      placeholder="Distributor" />
-              <InputField label="Principle"     value={row.principle}  onChange={(v) => onUpdate("principle", v)}  placeholder="Principle" />
-              <InputField label="A/C Manager"   value={row.acManager}  onChange={(v) => onUpdate("acManager", v)}  placeholder="Manager name" />
-              <InputField label="Type"          value={row.type}       onChange={(v) => onUpdate("type", v)}       placeholder="e.g. Hardware" />
-              <InputField label="Product"       value={row.product}    onChange={(v) => onUpdate("product", v)}    placeholder="Product description" />
-              <InputField label="Invoice No"    value={row.invoiceNo}  onChange={(v) => onUpdate("invoiceNo", v)}  placeholder="INV-001" />
-              <InputField label="Client Name"   value={row.clientName} onChange={(v) => onUpdate("clientName", v)} placeholder="Client / Company" />
-            </div>
-          </div>
-
-          {/* Revenue & Purchase */}
-          <div>
-            <SectionLabel color="bg-teal-500">Revenue &amp; Purchase</SectionLabel>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <InputField label="Sale Value (TK)" value={row.saleValue} onChange={(v) => onUpdate("saleValue", Number(v))} type="number" placeholder="0.00" accent="teal" />
-
-              {/* BOM — modal trigger */}
-              <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500">BOM</label>
-                <button
-                  onClick={() => setBomOpen(true)}
-                  className={`w-full rounded-lg border px-3 py-2 text-xs text-left transition-all flex items-center justify-between gap-2 ${
-                    hasBom
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                      : "border-slate-200 bg-white text-slate-400 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600"
-                  }`}
-                >
-                  <span className="truncate font-medium">{bomLabel}</span>
-                  <span className="flex items-center gap-1 shrink-0">
-                    {hasBom && (
-                      <span className="text-[10px] font-bold bg-emerald-200 text-emerald-700 px-1.5 py-0.5 rounded-full">
-                        {row.bomItems.length} items
-                      </span>
-                    )}
-                    <svg viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5 opacity-60">
-                      <path d="M8.5 3.5a.5.5 0 0 1 1 0v5.793l1.146-1.147a.5.5 0 0 1 .708.708l-2 2a.5.5 0 0 1-.708 0l-2-2a.5.5 0 1 1 .708-.708L8.5 9.293V3.5Z"/>
-                      <path d="M3 12.5a.5.5 0 0 1 .5-.5h9a.5.5 0 0 1 0 1h-9a.5.5 0 0 1-.5-.5Z"/>
-                    </svg>
-                  </span>
-                </button>
-                {hasBom && (
-                  <p className="text-[10px] text-slate-400 tabular-nums">
-                    {row.bomOemName && <span className="font-medium">{row.bomOemName}</span>}
-                    {row.bomOemName && row.bomSolutionName && " · "}
-                    {row.bomSolutionName && <span>{row.bomSolutionName}</span>}
-                    {(row.bomOemName || row.bomSolutionName) && " · "}
-                    Total: {fmt(bomTotal(row.bomItems))} TK
-                  </p>
-                )}
+        {/* Active Parameters */}
+        {params && (
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-5 py-4">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <span className="w-1 h-4 rounded-full bg-blue-500" />
+                <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                  Active Parameters
+                </h2>
               </div>
-
-              <InputField label="Buy Value (US$)" value={row.buyValueUSD} onChange={(v) => onUpdate("buyValueUSD", Number(v))} type="number" placeholder="0.00" accent="amber" />
-              <CalcChip label="Buy Value (TK)"         value={fmt(d.buyValueTaka)}   variant="sky" />
-              <CalcChip label="VAT (TK)"               value={fmt(d.vatAmount)}       variant="sky" />
-              <CalcChip label="Tax / Income Tax (TK)"  value={fmt(d.taxAmount)}       variant="sky" />
-              <CalcChip label="AIT on Sale (TK)"       value={fmt(d.aitAmount)}       variant="sky" />
-              <CalcChip label="AIT for Purchases (TK)" value={fmt(d.aitForPurchases)} variant="sky" />
-              <CalcChip label="Net Sale Value"         value={fmt(d.netSaleValue)}    variant="sky" />
+              <Link
+                href="/costing_sheet_form"
+                className="text-[10px] font-semibold text-blue-500 hover:text-blue-700 transition-colors"
+              >
+                Edit in Form →
+              </Link>
             </div>
-          </div>
-
-          {/* Operating Expenses */}
-          <div>
-            <SectionLabel color="bg-orange-500">Operating Expenses (TK)</SectionLabel>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <InputField label="Promotional Commitment"     value={row.promoCommitment} onChange={(v) => onUpdate("promoCommitment", Number(v))} type="number" placeholder="0.00" accent="orange" />
-              <InputField label="Promotional Disti"         value={row.promoDisti}      onChange={(v) => onUpdate("promoDisti", Number(v))}      type="number" placeholder="0.00" accent="orange" />
-              <InputField label="AMC / Manage Resource Svc" value={row.amcService}      onChange={(v) => onUpdate("amcService", Number(v))}      type="number" placeholder="0.00" accent="orange" />
-              <InputField label="Installation"              value={row.installation}    onChange={(v) => onUpdate("installation", Number(v))}    type="number" placeholder="0.00" accent="orange" />
-            </div>
-          </div>
-
-          {/* Profitability */}
-          <div>
-            <SectionLabel color="bg-emerald-500">Profitability</SectionLabel>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-              <CalcChip label="Sale w/o VAT, Tax & AIT" value={fmt(d.saleWithoutAllTax)} variant="sky" />
-              <CalcChip label="Net Cost (TK)"           value={fmt(d.netCost)}           variant="orange" />
-              <CalcChip label="Net Margin (TK)"         value={fmt(d.netMargin)}         variant={d.netMargin < 0 ? "red" : "emerald"} />
-              <CalcChip label="Net Margin %"            value={`${fmt(d.netMarginPct)}%`} variant={d.netMarginPct < 0 ? "red" : "emerald"} />
-              <CalcChip label="Net Sale Value"          value={fmt(d.netSaleValue)}      variant="sky" />
-            </div>
-          </div>
-        </div>
-      </div>
-    </>
-  );
-}
-
-// ── Main Component ─────────────────────────────────────────────────────────────
-
-export default function CostingSheet() {
-  const [params, setParams]     = useState<Params>(DEFAULT_PARAMS);
-  const [rows, setRows]         = useState<Row[]>([emptyRow(1)]);
-  const [nextId, setNextId]     = useState(2);
-  const [isSaving, setIsSaving] = useState(false);
-  const [savedAt, setSavedAt]   = useState<string | null>(null);
-
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const { params: p } = JSON.parse(raw) as { params: Params };
-      if (p) setParams(p);
-    } catch { /* ignore */ }
-  }, []);
-
-  function updateParam<K extends keyof Params>(key: K, value: Params[K]) {
-    setParams((p) => ({ ...p, [key]: value }));
-  }
-
-  function updateRow<K extends keyof Row>(id: number, key: K, value: Row[K]) {
-    setRows((rs) => rs.map((r) => (r.id === id ? { ...r, [key]: value } : r)));
-  }
-
-  function addRow() {
-    setRows((rs) => [...rs, emptyRow(nextId)]);
-    setNextId((n) => n + 1);
-  }
-
-  function deleteRow(id: number) {
-    setRows((rs) => rs.filter((r) => r.id !== id));
-  }
-
-  const allDerived = rows.map((r) => derive(r, params));
-
-  const totals = allDerived.reduce(
-    (acc, d, i) => ({
-      saleValue:    acc.saleValue    + rows[i].saleValue,
-      netSaleValue: acc.netSaleValue + d.netSaleValue,
-      netCost:      acc.netCost      + d.netCost,
-      netMargin:    acc.netMargin    + d.netMargin,
-    }),
-    { saleValue: 0, netSaleValue: 0, netCost: 0, netMargin: 0 },
-  );
-
-  const totalNetMarginPct = totals.netSaleValue !== 0
-    ? (totals.netMargin / totals.netSaleValue) * 100 : 0;
-
-  const topLineVariance    = totals.saleValue - params.targetTopLine;
-  const bottomLineVariance = totals.netMargin - params.targetBottomLine;
-
-  async function handleSave() {
-    setIsSaving(true);
-    try {
-      const payload = {
-        savedAt: new Date().toISOString(),
-        parameters: params,
-        rows: rows.map((row) => ({ ...row, ...derive(row, params) })),
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ params }));
-      setSavedAt(new Date().toLocaleTimeString());
-      // ── Replace with API call when ready ─────────────────────────────────
-      // await fetch("/api/costing-sheet", {
-      //   method: "POST",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify(payload),
-      // });
-      // ─────────────────────────────────────────────────────────────────────
-      console.log("Payload ready for DB:", payload);
-      setRows([emptyRow(1)]);
-      setNextId(2);
-    } catch (err) {
-      console.error("Save error:", err);
-    } finally {
-      setIsSaving(false);
-    }
-  }
-
-  const paramInput =
-    "w-full border border-slate-200 rounded-lg px-3 py-2 text-sm text-right text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-blue-400 bg-white transition-all";
-
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-800">
-      <div className="max-w-7xl mx-auto px-4 py-3 space-y-2">
-
-        {/* Page Header */}
-        <div className="flex items-center justify-between">
-          <h1 className="text-xl font-semibold text-slate-700 tracking-tight uppercase">
-            Costing Sheet
-          </h1>
-          <div className="flex items-center gap-3">
-
-            <button
-              onClick={handleSave} disabled={isSaving}
-              className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 text-white text-sm px-5 py-2 rounded-xl font-semibold transition-all shadow-sm"
-            >
-              {isSaving ? (
-                <>
-                  <span className="inline-block w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                  Saving…
-                </>
-              ) : (
-                <>
-                  <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
-                    <path d="M4 3a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h2v-5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v5h2a1 1 0 0 0 1-1V7.414a1 1 0 0 0-.293-.707l-3.414-3.414A1 1 0 0 0 13.586 3H13v3a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V3H4Z" />
-                    <path d="M9 3h2v2H9V3Zm0 9h2v4H9v-4Z" />
-                  </svg>
-                  Save
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Parameters + Targets */}
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm px-5 py-4 space-y-4">
-          <div>
-            <div className="flex items-center gap-2 mb-3">
-              <span className="w-1 h-4 rounded-full bg-blue-500" />
-              <h2 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Parameters</h2>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              {[
-                { label: "Tax / Income Tax (%)", val: params.taxRate * 100, set: (v: number) => updateParam("taxRate", v / 100) },
-                { label: "AIT (%)",               val: params.aitRate * 100, set: (v: number) => updateParam("aitRate", v / 100) },
-                { label: "VAT (%)",               val: params.vatRate * 100, set: (v: number) => updateParam("vatRate", v / 100) },
-                { label: "USD → TK",              val: params.usdToTk,       set: (v: number) => updateParam("usdToTk", v) },
-              ].map(({ label, val, set }) => (
-                <div key={label}>
-                  <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">{label}</label>
-                  <input type="number" step="0.01" className={paramInput} value={val} onChange={(e) => set(Number(e.target.value))} />
+              {(
+                [
+                  ["Tax / Income Tax", `${fmt(params.taxRate * 100, 1)}%`],
+                  ["AIT", `${fmt(params.aitRate * 100, 1)}%`],
+                  ["VAT", `${fmt(params.vatRate * 100, 1)}%`],
+                  ["USD → TK", fmt(params.usdToTk, 2)],
+                ] as [string, string][]
+              ).map(([label, value]) => (
+                <div
+                  key={label}
+                  className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2.5"
+                >
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
+                    {label}
+                  </div>
+                  <div className="text-sm font-bold text-slate-700 tabular-nums">
+                    {value}
+                  </div>
                 </div>
               ))}
             </div>
           </div>
-          
-        </div>
-
-       
-
-        {/* Row Cards */}
-        <div className="space-y-4">
-          {rows.map((row, idx) => (
-            <RowCard
-              key={row.id} row={row} idx={idx} params={params}
-              onUpdate={(key, value) => updateRow(row.id, key, value)}
-              onDelete={() => deleteRow(row.id)}
-              canDelete={rows.length > 1}
-            />
-          ))}
-        </div>
-
-        {/* Actions */}
-        <div className="flex items-center gap-3 pb-6">
-          <button
-            onClick={addRow}
-            className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-sm px-5 py-2.5 rounded-xl font-semibold transition-all shadow-sm"
-          >
-            <span className="text-base leading-none font-bold">+</span>
-            New Row
-          </button>
-          
-        </div>
-
+        )}
       </div>
     </div>
   );
